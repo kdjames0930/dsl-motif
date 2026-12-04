@@ -38,7 +38,7 @@ Each run samples six questions without replacement per concept. It selects two d
 
 ## Evaluate with Inspect AI
 
-Use Python 3.11 or later. Use a Hugging Face account with dataset access and configure the provider credentials for the evaluated model. Set `LETSUR_API_KEY` and `LETSUR_BASE_URL` for the OPEN judges. The gateway base URL must start with HTTPS and end in `/v1`. Keep credentials in the environment. Install the SDK required by the evaluated model provider. For OpenAI or an OpenAI-compatible endpoint such as Letsur, run `python -m pip install openai` after activating the virtual environment.
+Use Python 3.11 or later and a Hugging Face account with read access to the private dataset.
 
 ```bash
 python3 -m venv .venv
@@ -46,21 +46,56 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 hf auth login
 hf download jae9393/dsl-motif --repo-type dataset --revision f7015267cc23e69680a5a95dc1b4f2196cbeeb7f approved.jsonl --local-dir data
-
 python sampling.py --pool data/approved.jsonl --seed 42 --out run-manifest.json
-inspect eval motif.py@motif --model PROVIDER/MODEL \
-  -T pool=data/approved.jsonl -T run_manifest=run-manifest.json --log-dir logs
-python report.py logs/RUN.eval > report.json
 ```
 
-To evaluate a model served by Letsur, use `--model openai-api/letsur/MODEL_ID`. Both the evaluated model and the OPEN judges then use `LETSUR_API_KEY` and `LETSUR_BASE_URL` (normally `https://gw.letsur.ai/v1`). For a low-cost live check, add `--limit 6` to the evaluation command above. The first six questions form one balanced concept grid and exercise OPEN and closed-format scoring.
+### Quick test with one API key
 
-Inspect logs contain model responses, judge evidence, and reference data. Handle it under the same access rules as the dataset. The evaluation calls the selected model once per question and three judge models per OPEN response, so a full run incurs API costs.
+Install the SDK for the provider you want to test. Set the corresponding API key in your environment and use a model ID available to your account.
+
+| Provider | SDK | Environment variable | Inspect model |
+| --- | --- | --- | --- |
+| OpenAI | `openai` | `OPENAI_API_KEY` | `openai/<model-id>` |
+| Google Gemini | `google-genai` | `GOOGLE_API_KEY` | `google/<model-id>` |
+| Anthropic Claude | `anthropic` | `ANTHROPIC_API_KEY` | `anthropic/<model-id>` |
+
+For example, to test an OpenAI model after setting `OPENAI_API_KEY`:
+
+```bash
+python -m pip install openai
+inspect eval motif.py@motif --model openai/YOUR_MODEL_ID \
+  -T pool=data/approved.jsonl -T run_manifest=run-manifest.json \
+  -T closed_only=true --limit 6 --log-dir logs
+```
+
+This smoke test uses up to six closed-format questions and grades them by exact label comparison. The closed-only run has 600 eligible questions before applying the limit. Use a full run for the 900-question benchmark.
+
+### Full evaluation with the three-provider judge panel
+
+Install all three SDKs and set `OPENAI_API_KEY`, `GOOGLE_API_KEY`, and `ANTHROPIC_API_KEY`. Choose official model IDs available to your accounts. Pin the same judge models across runs you plan to compare.
+
+```bash
+python -m pip install openai google-genai anthropic
+inspect eval motif.py@motif --model openai/YOUR_MODEL_ID \
+  -T pool=data/approved.jsonl -T run_manifest=run-manifest.json \
+  -T openai_judge=openai/YOUR_OPENAI_JUDGE_ID \
+  -T google_judge=google/YOUR_GOOGLE_JUDGE_ID \
+  -T anthropic_judge=anthropic/YOUR_ANTHROPIC_JUDGE_ID \
+  --log-dir logs
+```
+
+Add `--limit 6` to test one concept, including two open responses, before launching the full run. Use the log path printed by Inspect to build the report.
+
+```bash
+python report.py logs/YOUR_RUN.eval > report.json
+```
+
+Inspect logs contain model responses, judge evidence, and reference data. Handle logs under the dataset's access rules. A full run makes 900 evaluated-model calls and 900 judge calls. Keep API keys out of source control and logs.
 
 ## Scoring
 
 - **TF, YN, and MCQ.** Parse one answer label and compare it exactly to the reference label. An unreadable or ambiguous label receives hold.
-- **OPEN.** GPT 6.1 Terra, Claude Haiku 5.5, and Gemini 3.8 Flash each classify every key point as present, absent, or contradicted. Present and contradicted votes require a verbatim quote from the response. Invalid quotes invalidate the corresponding vote. Judge families remain fixed even when the evaluated model is from the same family.
+- **OPEN.** One configured model from each of OpenAI, Google, and Anthropic classifies every key point as present, absent, or contradicted. Present and contradicted votes require a verbatim quote from the response. Invalid quotes invalidate the corresponding vote. Judge families remain fixed even when the evaluated model is from the same family.
 - **OPEN aggregation.** Any majority contradiction yields 0. Otherwise an unresolved key point yields hold. When every key point has a majority, the score is the fraction marked present. API or schema failures are recorded as pending for reruns.
 - **Reporting.** Reports give means over graded items and coverage for overall, S, M, S×M, domain, and answer format. Review holds and pending items in the Inspect logs before treating scores as final. Compare coverage alongside means.
 

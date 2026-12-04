@@ -27,7 +27,8 @@ def summarize(log):
         }
     return {
         'status': log.status, 'model': str(log.eval.model), 'task_args': log.eval.task_args,
-        'n_expected_full_run': 900, 'groups': report,
+        'n_expected_full_run': 600 if (log.eval.task_args or {}).get('closed_only') else 900,
+        'groups': report,
     }
 
 

@@ -22,11 +22,6 @@ def parse_label(fmt, text):
 
 
 STATES = {'present', 'absent', 'contradicted'}
-JUDGES = (
-    ('gpt-6.1-terra', 'max_completion_tokens'),
-    ('claude-haiku-5-5', 'max_tokens'),
-    ('gemini-3.8-flash', 'max_completion_tokens'),
-)
 
 
 def judge_evidence(raw, unit_id, n_kp, response):
@@ -52,7 +47,7 @@ def judge_evidence(raw, unit_id, n_kp, response):
 
 
 def majority(votes, n_kp):
-    if len(votes) != len(JUDGES) or not n_kp:
+    if len(votes) != 3 or not n_kp:
         raise ValueError('Expected three judge slots and a nonempty rubric')
     decisions = []
     for index in range(n_kp):
