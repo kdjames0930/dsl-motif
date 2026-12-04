@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.env
+.env.*
+data/
+logs/
+*.eval
+*.jsonl
+*.jsonl.gz
+*.parquet
+run-manifest*.json
+report*.json
