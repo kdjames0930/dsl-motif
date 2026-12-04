@@ -16,7 +16,7 @@ DSL × MOTIF is an English-language benchmark for evaluating whether language mo
 
 ## Dataset and sampling
 
-The approved December 4, 2026 snapshot contains 1,132 items. Items derive from textbook-grounded atomic claims, with one approved item per atom. Card and atom identifiers, source titles and PDF page numbers, questions, answer labels or rubrics, and atom statements are stored in the private Hugging Face dataset. The evaluated model receives the question and its embedded choices, where applicable. Judges also receive the atom and rubric.
+The approved December 4, 2026 snapshot contains 1,132 items. [Private dataset on Hugging Face](https://huggingface.co/datasets/jae9393/dsl-motif). Items derive from textbook-grounded atomic claims, with one approved item per atom. Card and atom identifiers, source titles and PDF page numbers, questions, answer labels or rubrics, and atom statements are stored in the private Hugging Face dataset. The evaluated model receives the question and its embedded choices, where applicable. Judges also receive the atom and rubric.
 
 Each run samples 6 items without replacement per concept, for 900 items total. Each S contributes 2 items in distinct M modes, and each M occurs twice across the 6 items. The sampler weights each compatible grid layout by the number of item sets it represents, so every valid six-item set for a concept is equally likely. Use the same dataset revision and seed to compare models on paired items. Use a new seed for a new draw. The manifest records the pool SHA-256, seed, and selected item IDs.
 
@@ -29,7 +29,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 hf auth login
-hf download ORG/dsl-motif --repo-type dataset --revision COMMIT_SHA approved.jsonl --local-dir data
+hf download jae9393/dsl-motif --repo-type dataset --revision f7015267cc23e69680a5a95dc1b4f2196cbeeb7f approved.jsonl --local-dir data
 
 python sampling.py --pool data/approved.jsonl --seed 42 --out run-manifest.json
 inspect eval motif.py@motif --model PROVIDER/MODEL \
