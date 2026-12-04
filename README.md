@@ -38,7 +38,7 @@ Each run samples six questions without replacement per concept. It selects two d
 
 ## Evaluate with Inspect AI
 
-Use Python 3.11 or later and a Hugging Face account with read access to the private dataset.
+Use Python 3.11 or later. Download the pinned dataset revision with a Hugging Face account that has read access. Model API credentials are configured separately.
 
 ```bash
 python3 -m venv .venv
@@ -49,9 +49,9 @@ hf download jae9393/dsl-motif --repo-type dataset --revision f7015267cc23e69680a
 python sampling.py --pool data/approved.jsonl --seed 42 --out run-manifest.json
 ```
 
-### Quick test with one API key
+### Quickstart
 
-Install the SDK for the provider you want to test. Set the corresponding API key in your environment and use a model ID available to your account.
+For a hosted model, install its SDK, set the API key in your shell, and pass its model ID to Inspect. See the [Inspect model provider guide](https://inspect.aisi.org.uk/providers.html) for authentication and provider-specific settings.
 
 | Provider | SDK | Environment variable | Inspect model |
 | --- | --- | --- | --- |
@@ -59,20 +59,21 @@ Install the SDK for the provider you want to test. Set the corresponding API key
 | Google Gemini | `google-genai` | `GOOGLE_API_KEY` | `google/<model-id>` |
 | Anthropic Claude | `anthropic` | `ANTHROPIC_API_KEY` | `anthropic/<model-id>` |
 
-For example, to test an OpenAI model after setting `OPENAI_API_KEY`:
+For a six-question connection and scoring test with OpenAI, replace the key and model ID with values from your API account.
 
 ```bash
 python -m pip install openai
+export OPENAI_API_KEY='YOUR_API_KEY'
 inspect eval motif.py@motif --model openai/YOUR_MODEL_ID \
   -T pool=data/approved.jsonl -T run_manifest=run-manifest.json \
   -T closed_only=true --limit 6 --log-dir logs
 ```
 
-This smoke test uses up to six closed-format questions and grades them by exact label comparison. The closed-only run has 600 eligible questions before applying the limit. Use a full run for the 900-question benchmark.
+The quickstart exercises model generation and exact-label scoring. It uses closed-format questions and serves as a connection check. The full evaluation below includes open responses and produces comparable benchmark results when run with the same settings.
 
 ### Full evaluation with the three-provider judge panel
 
-Install all three SDKs and set `OPENAI_API_KEY`, `GOOGLE_API_KEY`, and `ANTHROPIC_API_KEY`. Choose official model IDs available to your accounts. Pin the same judge models across runs you plan to compare.
+Install all three SDKs and set `OPENAI_API_KEY`, `GOOGLE_API_KEY`, and `ANTHROPIC_API_KEY`. Choose model IDs available to your accounts. When reporting results, include the evaluated model ID, all three judge model IDs, the dataset revision, the sampling seed, and scoring coverage. Use identical judge models, dataset revision, and seed for paired comparisons.
 
 ```bash
 python -m pip install openai google-genai anthropic
