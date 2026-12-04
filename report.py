@@ -35,4 +35,4 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('log', type=Path)
     args = parser.parse_args()
-    print(json.dumps(summarize(read_eval_log(str(args.log), resolve_sample_attachments=True)), indent=2))
+    print(json.dumps(summarize(read_eval_log(str(args.log), resolve_attachments=True)), indent=2))

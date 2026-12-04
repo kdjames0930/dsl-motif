@@ -38,7 +38,7 @@ Each run samples six questions without replacement per concept. It selects two d
 
 ## Evaluate with Inspect AI
 
-Use Python 3.11 or later. Use a Hugging Face account with dataset access and configure the provider credentials for the evaluated model. Set `LETSUR_API_KEY` and `LETSUR_BASE_URL` for the OPEN judges. The gateway base URL must start with HTTPS and end in `/v1`. Keep credentials in the environment.
+Use Python 3.11 or later. Use a Hugging Face account with dataset access and configure the provider credentials for the evaluated model. Set `LETSUR_API_KEY` and `LETSUR_BASE_URL` for the OPEN judges. The gateway base URL must start with HTTPS and end in `/v1`. Keep credentials in the environment. Install the SDK required by the evaluated model provider. For OpenAI or an OpenAI-compatible endpoint such as Letsur, run `python -m pip install openai` after activating the virtual environment.
 
 ```bash
 python3 -m venv .venv
@@ -52,6 +52,8 @@ inspect eval motif.py@motif --model PROVIDER/MODEL \
   -T pool=data/approved.jsonl -T run_manifest=run-manifest.json --log-dir logs
 python report.py logs/RUN.eval > report.json
 ```
+
+To evaluate a model served by Letsur, use `--model openai-api/letsur/MODEL_ID`. Both the evaluated model and the OPEN judges then use `LETSUR_API_KEY` and `LETSUR_BASE_URL` (normally `https://gw.letsur.ai/v1`). For a low-cost live check, add `--limit 6` to the evaluation command above. The first six questions form one balanced concept grid and exercise OPEN and closed-format scoring.
 
 Inspect logs contain model responses, judge evidence, and reference data. Handle it under the same access rules as the dataset. The evaluation calls the selected model once per question and three judge models per OPEN response, so a full run incurs API costs.
 
