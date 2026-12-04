@@ -1,6 +1,12 @@
 # DSL × MOTIF
 
-DSL × MOTIF is an English-language benchmark for evaluating whether language models can define a concept, explain how it works, and recognize its conditions, boundaries, or exceptions. The grid benchmark covers 150 concepts across computer science, mathematics, and medicine, with 50 concepts per domain.
+DSL × MOTIF evaluates language models on concept understanding across computer science, mathematics, and medicine. It covers **150 concepts** (50 per domain) and **1,132 approved questions**. Each evaluation run scores **900 questions** drawn from this pool.
+
+[Dataset on Hugging Face (private)](https://huggingface.co/datasets/jae9393/dsl-motif) · [Run the evaluation](#evaluate-with-inspect-ai) · [Scoring](#scoring)
+
+## Benchmark design
+
+Each question pairs a knowledge scope (S) with a question mode (M).
 
 | Scope | What it tests |
 | --- | --- |
@@ -14,11 +20,21 @@ DSL × MOTIF is an English-language benchmark for evaluating whether language mo
 | M2 | True/False or multiple choice |
 | M3 | Scenario-based Yes/No |
 
+### Example grid · Binary search
+
+This illustrative grid uses one concept to show all nine S × M combinations. The example questions are outside the evaluation pool.
+
+| Scope | M1 · Open response | M2 · True/False or multiple choice | M3 · Scenario-based Yes/No |
+| --- | --- | --- | --- |
+| **S1 · Definition** | What distinguishes binary search from a linear scan? | True or false. Binary search is a sorting algorithm. | A lookup checks the first entry of a directory, then checks entries one by one until it finds a match. Is this binary search? |
+| **S2 · Mechanism** | When the target is smaller than the middle element of an ascending array, how does binary search update the search interval? | True or false. A midpoint equal to the target makes it necessary to continue into the right half to establish that the target is present. | A service searches the sorted IDs 12, 19, 34, 48, and 72 for 48. After comparing with 34, can it discard 12, 19, and 34? |
+| **S3 · Boundaries** | What must the search do if the interval becomes empty before it finds the target? | True or false. A standard binary search that stops at the first match is guaranteed to return the leftmost occurrence when duplicates are present. | A library indexes book titles by shelf location. Titles appear in no consistent order. Can ordinary binary search reliably locate a title in that list? |
+
 ## Dataset and sampling
 
-The approved December 4, 2026 snapshot contains 1,132 items. [Private dataset on Hugging Face](https://huggingface.co/datasets/jae9393/dsl-motif). Items derive from textbook-grounded atomic claims, with one approved item per atom. Card and atom identifiers, source titles and PDF page numbers, questions, answer labels or rubrics, and atom statements are stored in the private Hugging Face dataset. The evaluated model receives the question and its embedded choices, where applicable. Judges also receive the atom and rubric.
+Questions are derived from textbook-grounded claims, with one approved question per claim. The dataset includes question text, reference answers or key points, concept and S/M labels, and source metadata. The evaluated model receives the question and any answer choices. For open-response scoring, judges also receive the underlying claim and key points.
 
-Each run samples 6 items without replacement per concept, for 900 items total. Each S contributes 2 items in distinct M modes, and each M occurs twice across the 6 items. The sampler weights each compatible grid layout by the number of item sets it represents, so every valid six-item set for a concept is equally likely. Use the same dataset revision and seed to compare models on paired items. Use a new seed for a new draw. The manifest records the pool SHA-256, seed, and selected item IDs.
+Each run samples six questions without replacement per concept. It selects two distinct modes per scope and two questions per mode. All valid six-question sets for a concept are equally likely. Use the same dataset revision and seed for paired model comparisons. Each run manifest records the dataset SHA-256, seed, and selected question IDs.
 
 ## Evaluate with Inspect AI
 
@@ -37,7 +53,7 @@ inspect eval motif.py@motif --model PROVIDER/MODEL \
 python report.py logs/RUN.eval > report.json
 ```
 
-The inspected log contains model responses, judge evidence, and reference data. Handle it under the same access rules as the dataset. The evaluation calls the selected model once per question and three judge models per OPEN response, so a full run incurs API costs.
+Inspect logs contain model responses, judge evidence, and reference data. Handle it under the same access rules as the dataset. The evaluation calls the selected model once per question and three judge models per OPEN response, so a full run incurs API costs.
 
 ## Scoring
 
@@ -46,4 +62,4 @@ The inspected log contains model responses, judge evidence, and reference data. 
 - **OPEN aggregation.** Any majority contradiction yields 0. Otherwise an unresolved key point yields hold. When every key point has a majority, the score is the fraction marked present. API or schema failures are recorded as pending for reruns.
 - **Reporting.** Reports give means over graded items and coverage for overall, S, M, S×M, domain, and answer format. Review holds and pending items in the Inspect logs before treating scores as final. Compare coverage alongside means.
 
-This repository covers the structured grid evaluation. No baseline model scores are published with this snapshot. The judge panel requires calibration against the human pilot before the results are used as a leaderboard. Domain scores describe the tested questions and are subject to sampling and judge variation.
+Baseline results are pending. Interpret scores alongside coverage, especially when comparing domains or runs with different rates of held responses.
