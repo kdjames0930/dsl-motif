@@ -9,11 +9,16 @@ from inspect_ai.log import read_eval_log
 
 def summarize(log):
     groups = defaultdict(list)
+    concepts = {}
     for sample in log.samples or []:
         score = (sample.scores or {}).get('motif_score')
         value = score.value if score is not None else None
         decision = (score.metadata or {}).get('decision', 'ungraded') if score else 'ungraded'
+        metadata = sample.metadata
+        card_id = metadata['card_id']
+        concepts[card_id] = {'name': metadata['concept'], 'domain': metadata['domain']}
         keys = ['overall'] + [f'{f}/{sample.metadata[f]}' for f in ('scope', 'mode', 'domain', 'format')]
+        keys.append(f'concept/{card_id}')
         keys += [f'cell/{sample.metadata["scope"]}/{sample.metadata["mode"]}']
         for key in keys:
             groups[key].append((decision, value))
@@ -28,7 +33,7 @@ def summarize(log):
     return {
         'status': log.status, 'model': str(log.eval.model), 'task_args': log.eval.task_args,
         'n_expected_full_run': 600 if (log.eval.task_args or {}).get('closed_only') else 900,
-        'groups': report,
+        'concepts': dict(sorted(concepts.items())), 'groups': report,
     }
 
 

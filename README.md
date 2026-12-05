@@ -51,7 +51,7 @@ python sampling.py --pool data/approved.jsonl --seed 42 --out run-manifest.json
 
 ### Quickstart
 
-For a hosted model, install its SDK, set the API key in your shell, and pass its model ID to Inspect. See the [Inspect model provider guide](https://inspect.aisi.org.uk/providers.html) for authentication and provider-specific settings.
+The requirements file installs compatible SDK versions for all three providers. For a hosted model, set the API key in your shell and pass its model ID to Inspect. See the [Inspect model provider guide](https://inspect.aisi.org.uk/providers.html) for authentication and provider-specific settings.
 
 | Provider | SDK | Environment variable | Inspect model |
 | --- | --- | --- | --- |
@@ -62,7 +62,6 @@ For a hosted model, install its SDK, set the API key in your shell, and pass its
 For a six-question connection and scoring test with OpenAI, replace the key and model ID with values from your API account.
 
 ```bash
-python -m pip install openai
 export OPENAI_API_KEY='YOUR_API_KEY'
 inspect eval motif.py@motif --model openai/YOUR_MODEL_ID \
   -T pool=data/approved.jsonl -T run_manifest=run-manifest.json \
@@ -73,10 +72,9 @@ The quickstart exercises model generation and exact-label scoring. It uses close
 
 ### Full evaluation with the three-provider judge panel
 
-Install all three SDKs and set `OPENAI_API_KEY`, `GOOGLE_API_KEY`, and `ANTHROPIC_API_KEY`. Choose model IDs available to your accounts. When reporting results, include the evaluated model ID, all three judge model IDs, the dataset revision, the sampling seed, and scoring coverage. Use identical judge models, dataset revision, and seed for paired comparisons.
+Set `OPENAI_API_KEY`, `GOOGLE_API_KEY`, and `ANTHROPIC_API_KEY`. Choose model IDs available to your accounts. When reporting results, include the evaluated model ID, all three judge model IDs, the dataset revision, the sampling seed, and scoring coverage. Use identical judge models, dataset revision, and seed for paired comparisons.
 
 ```bash
-python -m pip install openai google-genai anthropic
 inspect eval motif.py@motif --model openai/YOUR_MODEL_ID \
   -T pool=data/approved.jsonl -T run_manifest=run-manifest.json \
   -T openai_judge=openai/YOUR_OPENAI_JUDGE_ID \
@@ -98,6 +96,6 @@ Inspect logs contain model responses, judge evidence, and reference data. Handle
 - **TF, YN, and MCQ.** Parse one answer label and compare it exactly to the reference label. An unreadable or ambiguous label receives hold.
 - **OPEN.** One configured model from each of OpenAI, Google, and Anthropic classifies every key point as present, absent, or contradicted. Present and contradicted votes require a verbatim quote from the response. Invalid quotes invalidate the corresponding vote. Judge families remain fixed even when the evaluated model is from the same family.
 - **OPEN aggregation.** Any majority contradiction yields 0. Otherwise an unresolved key point yields hold. When every key point has a majority, the score is the fraction marked present. API or schema failures are recorded as pending for reruns.
-- **Reporting.** Reports give means over graded items and coverage for overall, S, M, S×M, domain, and answer format. Review holds and pending items in the Inspect logs before treating scores as final. Compare coverage alongside means.
+- **Reporting.** Reports give means over graded items and coverage for overall, concept, domain, S, M, S×M, and answer format. Review holds and pending items in the Inspect logs before treating scores as final. Compare coverage alongside means.
 
 Baseline results are pending. Interpret scores alongside coverage, especially when comparing domains or runs with different rates of held responses.

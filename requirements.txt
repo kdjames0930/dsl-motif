@@ -1,2 +1,5 @@
 inspect-ai==0.3.294
 huggingface-hub>=0.34,<2
+openai>=3.4,<4
+anthropic>=2,<3
+google-genai>=3.3,<4
