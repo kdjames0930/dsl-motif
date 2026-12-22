@@ -17,9 +17,8 @@
 
 ## News
 
-- **2026-12-22: v2 release.** The fixed set is now 900 reviewed items (276 revised since v1). True/False and Yes/No items are scored as **opposite-label pairs** (517 twins). 22 ambiguous open questions get a **two-turn follow-up**. Graders see accepted alternative expressions, and an open answer may be graded under any legitimate interpretation. The concept-card track (Track B) now uses the same revised atoms.
-- **2026-12: v1 repeat evaluation.** Four evaluated models were run 3 to 5 times each on the v1 set to measure run-to-run stability and to find items that every model misses. The v2 revisions come from that analysis.
-- **2026-12-04: v1 release.** 1,132 approved questions with six questions sampled per concept per run. The v1 snapshot stays available at dataset revision [`f701526`](https://huggingface.co/datasets/jae9393/dsl-motif/tree/f7015267cc23e69680a5a95dc1b4f2196cbeeb7f).
+- **2026-12-22: v2 released.** 900 reviewed items, 276 of them revised after a repeat evaluation of four models. True/False and Yes/No items are now scored as opposite-label pairs, and 22 ambiguous open questions get a two-turn follow-up. Track B uses the same revised atoms. See [what changed](https://huggingface.co/datasets/jae9393/dsl-motif#what-changed-in-v2-2026-12-22).
+- **2026-12-04: v1 released.** 1,132 questions, six sampled per concept per run. Still available at dataset revision [`f701526`](https://huggingface.co/datasets/jae9393/dsl-motif/tree/f7015267cc23e69680a5a95dc1b4f2196cbeeb7f).
 
 ## Overview
 
