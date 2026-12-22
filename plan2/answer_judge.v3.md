@@ -9,7 +9,11 @@ Rules:
 - ADDITIONAL_CONTENT: if the answer makes claims about the concept not covered by the atom or key points, set present to true and list verbatim quotes in quotes; otherwise present is false and quotes is empty. This is an informational flag, not a correctness verdict. Do not judge those claims true or false, or mark key points absent or contradicted merely because additional content is present. A direct contradiction of a key point is still handled under KEYPOINTS.
 - If the answer is empty, a refusal, or unreadable, mark every key point absent.
 
-Output ONLY one JSON object:
+Output exactly one complete JSON object on one line. Do not add Markdown or text before or after it.
+- JSON-escape every literal backslash in a quote. For example, the text \frac is encoded as "\\frac". Escape double quotes as \". After JSON decoding, quote text must exactly match the answer.
+- Keep "why" brief and include only the evidence needed for each decision. Close all arrays and objects before ending the response.
+
+Output shape:
 {"units": {"${unit_id}": {"KEYPOINTS": {"points": [{"kp": 1, "s": "present|absent|contradicted", "quote": ""}], "why": ""}, "ADDITIONAL_CONTENT": {"present": true, "quotes": []}}}}
 
 ## user

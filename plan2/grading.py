@@ -25,7 +25,18 @@ STATES = {'present', 'absent', 'contradicted'}
 
 
 def judge_evidence(raw, unit_id, n_kp, response):
-    data = json.loads(raw)
+    text = raw.strip()
+    fence = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", text, re.IGNORECASE | re.DOTALL)
+    text = fence.group(1) if fence else text
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as error:
+        if not error.msg.startswith('Invalid \\escape'):
+            raise
+        # Preserve literal LaTeX commands that the judge forgot to JSON-escape.
+        repaired = re.sub(r'(?<!\\)((?:\\\\)*)\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})',
+                          lambda match: match.group(0) + '\\', text)
+        data = json.loads(repaired)
     unit = data['units'][unit_id]
     check = unit['KEYPOINTS']
     points = check['points']
@@ -37,6 +48,11 @@ def judge_evidence(raw, unit_id, n_kp, response):
         status, quote = point['s'], point['quote']
         if status not in STATES or not isinstance(quote, str):
             raise ValueError('Invalid judge status or quote')
+        if quote not in response:
+            literal = quote.translate(str.maketrans({'\r': r'\r', '\n': r'\n', '\t': r'\t',
+                                                   '\b': r'\b', '\f': r'\f'}))
+            if literal in response:
+                quote = literal
         if status != 'absent' and (not quote.strip() or quote not in response or len(quote.split()) > 30):
             status = 'unverified'
         verified.append({'kp': point['kp'], 's': status, 'quote': quote})

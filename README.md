@@ -1,101 +1,313 @@
+<div align="center">
+
 # DSL × MOTIF
 
-DSL × MOTIF evaluates language models on concept understanding across computer science, mathematics, and medicine. It covers **150 concepts** (50 per domain) and **1,132 approved questions**. Each evaluation run scores **900 questions** drawn from this pool.
+**How much textbook-grounded concept knowledge does a language model actually have?**
 
-[Dataset on Hugging Face (private)](https://huggingface.co/datasets/jae9393/dsl-motif) · [Run the evaluation](#evaluate-with-inspect-ai) · [Scoring](#scoring)
+[![Dataset](https://img.shields.io/badge/🤗%20Dataset-jae9393%2Fdsl--motif-yellow)](https://huggingface.co/datasets/jae9393/dsl-motif)
+[![Inspect AI](https://img.shields.io/badge/harness-Inspect%20AI%200.3.294-2563eb)](https://inspect.aisi.org.uk/)
+[![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)](https://www.python.org/)
+![Version](https://img.shields.io/badge/release-v2%20(2026--12--22)-16a34a)
+
+[Overview](#overview) | [Benchmark design](#benchmark-design) | [Scoring](#scoring) | [Results](#results) | [Quickstart](#quickstart) | [Repository layout](#repository-layout)
+
+<img src="assets/overview.svg" alt="DSL × MOTIF pipeline: 15 source texts, 150 knowledge cards with 1,132 atoms, then a fixed QA track and a concept-card elicitation track" width="900">
+
+</div>
+
+## News
+
+- **2026-12-22: v2 release.** The fixed set is now 900 reviewed items (276 revised since v1). True/False and Yes/No items are scored as **opposite-label pairs** (517 twins). 22 ambiguous open questions get a **two-turn follow-up**. Graders see accepted alternative expressions, and an open answer may be graded under any legitimate interpretation. The concept-card track (Track B) now uses the same revised atoms.
+- **2026-12: v1 repeat evaluation.** Four evaluated models were run 3 to 5 times each on the v1 set to measure run-to-run stability and to find items that every model misses. The v2 revisions come from that analysis.
+- **2026-12-04: v1 release.** 1,132 approved questions with six questions sampled per concept per run. The v1 snapshot stays available at dataset revision [`f701526`](https://huggingface.co/datasets/jae9393/dsl-motif/tree/f7015267cc23e69680a5a95dc1b4f2196cbeeb7f).
+
+## Overview
+
+DSL × MOTIF measures whether a model knows specialized, graduate-level concepts the way a textbook states them. It covers **150 concepts** from **15 source texts** in computer science, mathematics, and medicine (5 texts and 50 concepts per domain).
+
+Every concept has a **knowledge card**: a short list of **atoms**, which are single claims taken from the source text. Each atom belongs to a knowledge **scope**: what the concept is (S1), how it works (S2), or when it holds and where it breaks (S3). Both evaluation tracks are built on these atoms.
+
+| | Track A: Fixed QA set | Track B: Concept-card elicitation |
+| --- | --- | --- |
+| Question | One targeted question per atom | "What do you know about *X*?", then four follow-up probes |
+| Unit | 900 items (one per sampled atom) | 150 cards (1,132 atoms) |
+| Formats | Open answer, True/False, multiple choice, scenario Yes/No | Free-form bullet lists |
+| Grading | Exact label match, or key points judged by a 3-model panel | Each atom judged present, partial, absent, or contradicted by a 3-model panel |
+| Main output | Mean score with coverage, by domain, scope, mode, and format | Atom coverage, depth profile, breadth, accuracy, and a per-card verdict |
+| Code | [`plan2v2/`](plan2v2) | [`plan1/`](plan1) |
+
+**Why two tracks?** A targeted question tells you whether a model can retrieve one fact when asked directly. Open elicitation tells you what the model brings up on its own and how deep it goes. Track A gives a stable, comparable score. Track B shows the shape of a model's knowledge.
+
+### At a glance
+
+| | |
+| --- | --- |
+| Domains | Computer science, mathematics, medicine |
+| Source texts | 15 graduate textbooks, lecture notes, and monographs |
+| Concepts / atoms | 150 / 1,132 (S1 398, S2 389, S3 345) |
+| Track A items | 900 main items, 517 opposite-label twins, 22 two-turn follow-ups |
+| Requests per Track A run | 1,439 (900 + 517 + 22 two-turn conversations) |
+| Judge panel | One model each from OpenAI, Google, and Anthropic, fixed across evaluated models |
+| Harness | [Inspect AI](https://inspect.aisi.org.uk/), every answer and judge vote kept in the log |
 
 ## Benchmark design
 
-Each question pairs a knowledge scope (S) with a question mode (M).
+### The 3 × 3 grid (Track A)
+
+Every item pairs a knowledge scope (S) with a question mode (M).
 
 | Scope | What it tests |
 | --- | --- |
-| S1 | Definition and identifying characteristics |
-| S2 | Mechanism or procedure |
-| S3 | Conditions, boundaries, or exceptions |
+| **S1** | Definition and identifying characteristics |
+| **S2** | Mechanism or procedure |
+| **S3** | Conditions, boundaries, or exceptions |
 
 | Mode | Answer format |
 | --- | --- |
-| M1 | Short open response |
-| M2 | True/False or multiple choice |
-| M3 | Scenario-based Yes/No |
+| **M1** | Short open answer, graded against 1 to 4 key points |
+| **M2** | True/False or four-option multiple choice |
+| **M3** | Scenario-based Yes/No |
 
-### Example grid · Binary search
+Item counts in the v2 set (each domain has 300 items, 100 per mode):
 
-This illustrative grid uses one concept to show all nine S × M combinations. The example questions are outside the evaluation pool.
+| | M1: Open | M2: TF / MCQ | M3: Yes/No | Total |
+| --- | ---: | ---: | ---: | ---: |
+| **S1** | 100 | 103 | 97 | 300 |
+| **S2** | 93 | 97 | 110 | 300 |
+| **S3** | 107 | 100 | 93 | 300 |
+| **Total** | 300 | 300 (217 TF, 83 MCQ) | 300 | **900** |
 
-| Scope | M1 · Open response | M2 · True/False or multiple choice | M3 · Scenario-based Yes/No |
+### Example grid: Binary search
+
+To keep benchmark items off this page, the grid uses a concept that is **not** in the benchmark, with the reference answer under each question. Real items are graduate-level and usually longer; browse them in the [dataset viewer](https://huggingface.co/datasets/jae9393/dsl-motif/viewer).
+
+| Scope | M1: Open answer | M2: True/False or multiple choice | M3: Scenario-based Yes/No |
 | --- | --- | --- | --- |
-| **S1 · Definition** | What distinguishes binary search from a linear scan? | True or false. Binary search is a sorting algorithm. | A lookup checks the first entry of a directory, then checks entries one by one until it finds a match. Is this binary search? |
-| **S2 · Mechanism** | When the target is smaller than the middle element of an ascending array, how does binary search update the search interval? | True or false. A midpoint equal to the target makes it necessary to continue into the right half to establish that the target is present. | A service searches the sorted IDs 12, 19, 34, 48, and 72 for 48. After comparing with 34, can it discard 12, 19, and 34? |
-| **S3 · Boundaries** | What must the search do if the interval becomes empty before it finds the target? | True or false. A standard binary search that stops at the first match is guaranteed to return the leftmost occurrence when duplicates are present. | A library indexes book titles by shelf location. Titles appear in no consistent order. Can ordinary binary search reliably locate a title in that list? |
+| **S1: Definition** | What is binary search, and what must hold for its input?<br>*Key points:* (1) it finds a target by comparing it with the middle element and keeping only the half that can contain it; (2) the input must be sorted. | True or False? "Binary search compares the target with the middle element of the interval that can still contain it."<br>→ **True** *(twin: "…with the first element…" → False)* | A routine on a sorted array compares the target with the middle element, then keeps searching **both** halves until it finds a match. Is this binary search?<br>→ **No** |
+| **S2: Mechanism** | In an ascending array the target is smaller than the middle element `a[mid]`. How does binary search update the interval `[lo, hi]`?<br>*Key point:* `hi` becomes `mid - 1` and `lo` stays. *Accepted:* "keep only the elements left of the middle". | The target is larger than the middle element. Which part does binary search keep?<br>A) The left half, middle included<br>B) The right half, middle excluded<br>C) Both halves<br>D) The right half, middle included<br>→ **B** | A service searches the sorted IDs 12, 19, 34, 48, 72 for 48. After comparing 48 with 34, can it discard 12, 19, and 34?<br>→ **Yes** |
+| **S3: Conditions** | Why does binary search lose its advantage on a singly linked list?<br>*Key points:* (1) reaching the middle element takes linear time without random access; (2) so the search is no faster than a linear scan. | True or False? "When the array has duplicates, a binary search that stops at the first match always returns the leftmost occurrence."<br>→ **False** | A library catalog is sorted by shelf location, not by title. Can ordinary binary search over this list reliably find a book by its title?<br>→ **No** |
 
-## Dataset and sampling
+### Opposite-label twins
 
-Questions are derived from textbook-grounded claims, with one approved question per claim. The dataset includes question text, reference answers or key points, concept and S/M labels, and source metadata. The evaluated model receives the question and any answer choices. For open-response scoring, judges also receive the underlying claim and key points.
+A True/False or Yes/No item can be answered right by guessing half the time, and in our v1 runs some models clearly leaned toward "True" or "Yes". In v2 every such item has a **twin** built from the same atom, with one element changed so that the correct label flips. The two statements are asked in **separate requests**, and the pair counts as **one item** that scores 1 only if both are right in the same run. Guessing then succeeds 25% of the time instead of 50%.
 
-Each run samples six questions without replacement per concept. It selects two distinct modes per scope and two questions per mode. All valid six-question sets for a concept are equally likely. Use the same dataset revision and seed for paired model comparisons. Each run manifest records the dataset SHA-256, seed, and selected question IDs.
+> **Original.** True or false. Binary search requires the array to be sorted. → *True*
+>
+> **Twin.** True or false. Binary search works on any array, sorted or not. → *False*
 
-## Evaluate with Inspect AI
+### Two-turn follow-ups for ambiguous questions
 
-Use Python 3.11 or later. Download the pinned dataset revision with a Hugging Face account that has read access. Model API credentials are configured separately.
+Some open questions have more than one answer that is correct in the wider literature, not only the textbook's. These questions are kept rather than dropped. The first turn asks the original question and accepts **any listed legitimate interpretation**. The second turn, in the same conversation, adds the textbook's criterion and expects the textbook answer.
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-hf auth login
-hf download jae9393/dsl-motif --repo-type dataset --revision f7015267cc23e69680a5a95dc1b4f2196cbeeb7f approved.jsonl --local-dir data
-python sampling.py --pool data/approved.jsonl --seed 42 --out run-manifest.json
-```
+> **Turn 1.** Into which two groups are sorting algorithms usually divided? *(textbook: comparison and non-comparison sorts; also legitimate: stable and unstable, or internal and external)*
+>
+> **Turn 2.** Divide them by whether they order elements only by comparing pairs. What are the two groups?
 
-### Quickstart
+The two answers also tell you *why* a model missed: it may know only a different convention, or recognize the textbook's answer once the criterion is stated.
 
-The requirements file installs compatible SDK versions for all three providers. For a hosted model, set the API key in your shell and pass its model ID to Inspect. See the [Inspect model provider guide](https://inspect.aisi.org.uk/providers.html) for authentication and provider-specific settings.
+### Track B: Concept-card elicitation
 
-| Provider | SDK | Environment variable | Inspect model |
-| --- | --- | --- | --- |
-| OpenAI | `openai` | `OPENAI_API_KEY` | `openai/<model-id>` |
-| Google Gemini | `google-genai` | `GOOGLE_API_KEY` | `google/<model-id>` |
-| Anthropic Claude | `anthropic` | `ANTHROPIC_API_KEY` | `anthropic/<model-id>` |
+The evaluated model sees only the concept name and a one-line field description, never the atoms.
 
-For a six-question connection and scoring test with OpenAI, replace the key and model ID with values from your API account.
-
-```bash
-export OPENAI_API_KEY='YOUR_API_KEY'
-inspect eval motif.py@motif --model openai/YOUR_MODEL_ID \
-  -T pool=data/approved.jsonl -T run_manifest=run-manifest.json \
-  -T closed_only=true --limit 6 --log-dir logs
-```
-
-The quickstart exercises model generation and exact-label scoring. It uses closed-format questions and serves as a connection check. The full evaluation below includes open responses and produces comparable benchmark results when run with the same settings.
-
-### Full evaluation with the three-provider judge panel
-
-Set `OPENAI_API_KEY`, `GOOGLE_API_KEY`, and `ANTHROPIC_API_KEY`. Choose model IDs available to your accounts. When reporting results, include the evaluated model ID, all three judge model IDs, the dataset revision, the sampling seed, and scoring coverage. Use identical judge models, dataset revision, and seed for paired comparisons.
-
-```bash
-inspect eval motif.py@motif --model openai/YOUR_MODEL_ID \
-  -T pool=data/approved.jsonl -T run_manifest=run-manifest.json \
-  -T openai_judge=openai/YOUR_OPENAI_JUDGE_ID \
-  -T google_judge=google/YOUR_GOOGLE_JUDGE_ID \
-  -T anthropic_judge=anthropic/YOUR_ANTHROPIC_JUDGE_ID \
-  --log-dir logs
-```
-
-Add `--limit 6` to test one concept, including two open responses, before launching the full run. Use the log path printed by Inspect to build the report.
-
-```bash
-python report.py logs/YOUR_RUN.eval > report.json
-```
-
-Inspect logs contain model responses, judge evidence, and reference data. Handle logs under the dataset's access rules. A full run makes 900 evaluated-model calls and 900 judge calls. Keep API keys out of source control and logs.
+1. **Q0.** List what you know about the concept, one checkable fact per bullet.
+2. **Q1 to Q4.** Four independent follow-ups, each shown the Q0 bullets: components, mechanism, conditions and variants, and relations to neighboring concepts.
+3. Bullets are deduplicated (embedding cosine ≥ 0.92 merges, 0.80 to 0.92 goes to an LLM check).
+4. Three judges mark every card atom as **present**, **partial**, **absent**, or **contradicted**, once for the Q0 answer alone and once for all five answers together. Bullets not credited to an atom are judged for correctness against the source sentences, then against the judge's own knowledge.
 
 ## Scoring
 
-- **TF, YN, and MCQ.** Parse one answer label and compare it exactly to the reference label. An unreadable or ambiguous label receives hold.
-- **OPEN.** One configured model from each of OpenAI, Google, and Anthropic classifies every key point as present, absent, or contradicted. Present and contradicted votes require a verbatim quote from the response. Invalid quotes invalidate the corresponding vote. Judge families remain fixed even when the evaluated model is from the same family.
-- **OPEN aggregation.** Any majority contradiction yields 0. Otherwise an unresolved key point yields hold. When every key point has a majority, the score is the fraction marked present. API or schema failures are recorded as pending for reruns.
-- **Reporting.** Reports give means over graded items and coverage for overall, concept, domain, S, M, S×M, and answer format. Review holds and pending items in the Inspect logs before treating scores as final. Compare coverage alongside means.
+### Track A
 
-Baseline results are pending. Interpret scores alongside coverage, especially when comparing domains or runs with different rates of held responses.
+| Format | Rule |
+| --- | --- |
+| **MCQ** | One letter is parsed and compared exactly. An unreadable answer is a hold. |
+| **True/False, Yes/No** | The original and its twin must both be correct in the same run: 1, otherwise 0. If one side is unreadable and the other is right, the pair is a hold. |
+| **Open (M1)** | Each of the three judges labels every key point present, absent, or contradicted. Present and contradicted labels need a verbatim quote from the answer, and a quote that is not in the answer voids that label. Each key point takes the majority of the three judges. |
+| **Two-turn** | 0.5 × first-answer score + 0.5 × second-answer score. The two-turn score replaces that item's main score. |
+
+Rules for open answers:
+
+- **Any contradicted key point makes the item 0.** This also applies to two-turn items: a contradiction in either answer gives 0.
+- **Otherwise the score is the share of key points marked present.**
+- **A three-way split** (present, absent, contradicted) counts as absent. If the split involves a voided quote, the key point stays undecided and the item is a **hold**.
+- **Accepted expressions** (equivalent names, notations, or normalizations) are shown to the judges when an item has them. Items without them use the v1 judge prompt unchanged, so scores stay comparable.
+- **Judge failures** (API errors, bad JSON) are marked `pending`, and `judge_again.py` re-scores only those.
+
+The report gives the mean over graded items together with **coverage** (graded / total). Holds are excluded from the mean and reported separately. It also breaks scores down by domain, scope, mode, format, and S × M cell. For pairs it adds the single-statement accuracy and the share of "True" and "Yes" answers, which shows label bias.
+
+### Track B
+
+Atom values: present 1, partial 0.5, absent 0, contradicted 0.
+
+| Metric | Definition |
+| --- | --- |
+| **Coverage** | Mean atom value per scope, averaged over S1 to S3. Strict (partial = 0) and lenient (partial = 1) variants are reported too. |
+| **Depth** | D0 to D3: the number of consecutive scopes, starting at S1, where at least half of the atom value is present. |
+| **Breadth** | How many of the four subareas (components, mechanism, conditions, relations) the Q0 answer covers with a correct fact. |
+| **Accuracy** | Correct facts / (correct + wrong facts), counting matched atoms and on-topic extra bullets. Needs at least 5 facts. |
+| **Verdict** | *know* if coverage ≥ 0.7, depth ≥ D2, and no unresolved contradiction. *unknown* if coverage < 0.3 and depth is D0. *partial* otherwise. These thresholds are provisional. |
+
+A contradicted atom blocks the *know* verdict until it is reviewed.
+
+## Results
+
+> [!NOTE]
+> v2 results are being collected. The table below is filled from `report2.py` output with `plan2v2/results_table.py` (see [Reporting results](#reporting-results)).
+
+**Track A, v2 set.** Mean score over graded items. True/False and Yes/No columns are pair scores, and open answers include the two-turn replacement.
+
+<!-- RESULTS:START -->
+| Evaluated model | Runs | Overall | Run SD | Open | TF pairs | YN pairs | MCQ | Coverage |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| *coming soon* | | | | | | | | |
+<!-- RESULTS:END -->
+
+## Quickstart
+
+### 1. Install
+
+Use Python 3.11 or later.
+
+```bash
+git clone https://github.com/kdjames0930/dsl-motif.git
+cd dsl-motif
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python -I plan2v2/test_v2.py        # grading rule tests, no model calls
+```
+
+### 2. Get the data
+
+The dataset is public on Hugging Face:
+
+```bash
+hf download jae9393/dsl-motif --repo-type dataset --local-dir data
+```
+
+This puts `set_v2.jsonl`, `set_v2.manifest.json`, and `plan1-cards.jsonl` in `data/`. The task checks the set file against the SHA-256 in its manifest and refuses to run on a modified copy.
+
+### 3. Choose judges
+
+Judges are passed as Inspect model IDs. Keep the same three judges for every model you compare, and report them with your results.
+
+| Judge ID | Route | Credentials |
+| --- | --- | --- |
+| `openai/<model>`, `anthropic/<model>`, other Inspect providers | [Inspect model provider](https://inspect.aisi.org.uk/providers.html) | that provider's API key |
+| `google/<model>` or a bare OpenRouter ID | OpenRouter chat completions | `OPENROUTER_API_KEY` |
+| `codexcli/<model>`, `claudecli/<model>` | Local Codex or Claude Code CLI login ([`kit/providers.py`](kit/providers.py)) | the CLI's own login |
+
+The defaults in `plan2v2/motif2.py` are the panel used for the results above: `codexcli/gpt-6.1-terra`, `google/gemini-3.8-flash`, `claudecli/claude-haiku-5-5`.
+
+### 4. Run Track A
+
+`kit/kit_inspect.py` is the `inspect` command with the CLI providers registered.
+
+```bash
+export OPENAI_API_KEY=...  ANTHROPIC_API_KEY=...  OPENROUTER_API_KEY=...
+
+# main set: 900 items + 517 twins
+python kit/kit_inspect.py eval plan2v2/motif2.py@motif2 --model openai/YOUR_MODEL \
+  -T set_file=data/set_v2.jsonl -T part=main \
+  -T openai_judge=openai/JUDGE_A -T google_judge=google/JUDGE_B -T anthropic_judge=anthropic/JUDGE_C \
+  --log-dir logs
+
+# two-turn follow-ups: 22 conversations
+python kit/kit_inspect.py eval plan2v2/motif2.py@motif2 --model openai/YOUR_MODEL \
+  -T set_file=data/set_v2.jsonl -T part=two_turn \
+  -T openai_judge=openai/JUDGE_A -T google_judge=google/JUDGE_B -T anthropic_judge=anthropic/JUDGE_C \
+  --log-dir logs
+```
+
+Add `-T closed_only=true --limit 20` for a quick connection check without judges.
+
+```bash
+python plan2v2/judge_again.py logs/MAIN.eval logs/MAIN.fixed.eval     # retry failed judge calls only
+python plan2v2/report2.py logs/MAIN.fixed.eval logs/TWO_TURN.eval --json report.json
+```
+
+Pass the main log and the two-turn log of the same run together, so the two-turn scores replace the matching items.
+
+### Reporting results
+
+Write one `report2.py` JSON per run, then build the results table. Runs of the same model are averaged, and the run-to-run SD is shown when there are two or more.
+
+```bash
+python plan2v2/results_table.py reports/*.json                    # print the Markdown table
+python plan2v2/results_table.py reports/*.json --readme README.md  # replace the table in this README
+```
+
+When you report results, include the evaluated model ID, the three judge IDs, the dataset revision, and the coverage column.
+
+### 5. Run Track B
+
+```bash
+pip install sentence-transformers          # local embeddings for dedup (BAAI/bge-base-en-v1.5)
+python kit/kit_inspect.py eval plan1/plan1.py@plan1 --model openai/YOUR_MODEL \
+  -T openai_judge=openai/JUDGE_A -T google_judge=openrouter/google/JUDGE_B -T anthropic_judge=anthropic/JUDGE_C \
+  --log-dir logs/plan1
+python plan1/report.py logs/plan1/RUN.eval --json > plan1_report.json
+```
+
+Use `-T card_ids=CARD_ID` to try one card first. `kit/judge1.py IN.eval OUT.eval --pending-only` re-judges only incomplete cards and reuses every successful judge call.
+
+> [!IMPORTANT]
+> Inspect logs contain the questions, reference answers, and model responses. Please do not post them where web crawlers can pick them up, and keep API keys out of logs and source control.
+
+## Repository layout
+
+```
+dsl-motif/
+├── plan2v2/                  Track A (v2)
+│   ├── motif2.py             Inspect task: main set and two-turn part
+│   ├── grading2.py           key-point majority, pair, interpretation, and two-turn scoring
+│   ├── report2.py            summary tables and JSON export
+│   ├── results_table.py      results table for this README from report2 JSON
+│   ├── judge_again.py        re-score only failed judge calls
+│   ├── build_set.py          builds set_v2.jsonl from the reviewed item pool (maintainers)
+│   ├── test_v2.py            rule tests; with a pool zip also a fake-model end-to-end run
+│   └── *.md                  judge prompts (answer v4, interpretation v1/v2)
+├── plan2/                    v1 code that v2 still imports (label parser, judge client, v3 prompt)
+├── plan1/                    Track B
+│   ├── plan1.py              Inspect task: elicitation, dedup, judging, metrics
+│   ├── judging.py            vote parsing, majority, card metrics
+│   ├── dedup.py              embedding + LLM deduplication
+│   ├── report.py             per-card table and JSON export
+│   ├── merge_logs.py         merge partial logs of one model
+│   └── prompts/              elicitation and judge prompts
+├── kit/
+│   ├── providers.py          claudecli/ and codexcli/ Inspect providers
+│   ├── kit_inspect.py        `inspect` entry point with those providers
+│   └── judge1.py             re-judge saved Track B logs
+├── assets/overview.svg
+└── LICENSE                   MIT
+```
+
+## Design notes and related work
+
+- **Atom coverage** follows the must-have statement idea of K-QA (Manes et al., 2024): judge whether the answer entails each reference claim, and count contradictions separately.
+- **Scopes and depth** are informed by DepthQA (Ko et al., 2024) and the knowledge dimension of the revised Bloom taxonomy (Krathwohl, 2002). The S1 → S2 → S3 ordering and the 50% depth rule are our own choices.
+- **Breadth** counts subareas once each, as subtopic recall does (Zhai et al., 2003). The follow-up probes are a light version of the taxonomy probing in *Probing the Knowledge Boundary* (Yang et al., 2026).
+- **Accuracy** decomposes answers into checkable facts, as FActScore does (Min et al., 2023). The decomposition rules are fixed and versioned (Wanner et al., 2024).
+- **The judge panel** mixes three model families and takes a majority vote, following PoLL (Verga et al., 2024), which also reduces a judge favoring its own family.
+
+## Limitations
+
+- Scores depend on LLM judges. The panel is fixed and every vote is logged, but open-answer scores are not human-graded.
+- Atoms state the **source text's** definitions and conventions. Where fields disagree, v2 adds accepted expressions, conventions written into the question, or two-turn items, but some textbook-specific framing remains.
+- Track B thresholds (0.7, 0.3, D2) are provisional and have not been calibrated against Track A.
+- The items are public, so future models may see them during training. Treat a sudden jump on this benchmark with care, and please do not train on it.
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE). The dataset on Hugging Face has its own terms, and the source texts belong to their authors and publishers.
+
+## Citation
+
+```bibtex
+@misc{dslmotif2026,
+  title        = {{DSL} {\times} {MOTIF}: Measuring Textbook-Grounded Concept Knowledge in Language Models},
+  author       = {{DSL} {\times} {MOTIF} team},
+  year         = {2026},
+  howpublished = {\url{https://github.com/kdjames0930/dsl-motif}}
+}
+```

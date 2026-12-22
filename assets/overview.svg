@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="980" height="400" rx="18" fill="#ffffff"/>
+
+  <!-- sources -->
+  <rect x="24" y="130" width="160" height="140" rx="12" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="104" y="166" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">15 source texts</text>
+  <text x="104" y="192" text-anchor="middle" font-size="12.5" fill="#334155">graduate textbooks</text>
+  <text x="104" y="210" text-anchor="middle" font-size="12.5" fill="#334155">and monographs</text>
+  <text x="104" y="240" text-anchor="middle" font-size="12.5" fill="#475569">CS, Math, Medicine</text>
+  <text x="104" y="258" text-anchor="middle" font-size="12.5" fill="#475569">5 texts per domain</text>
+
+  <line x1="186" y1="200" x2="232" y2="200" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- cards -->
+  <rect x="236" y="104" width="196" height="192" rx="12" fill="#eef2ff" stroke="#a5b4fc"/>
+  <text x="334" y="138" text-anchor="middle" font-size="15" font-weight="700" fill="#1e1b4b">150 knowledge cards</text>
+  <text x="334" y="160" text-anchor="middle" font-size="12.5" fill="#3730a3">one per concept</text>
+  <text x="334" y="186" text-anchor="middle" font-size="13" font-weight="600" fill="#1e1b4b">1,132 atoms</text>
+  <text x="334" y="204" text-anchor="middle" font-size="12" fill="#3730a3">textbook-grounded claims</text>
+  <rect x="256" y="220" width="52" height="24" rx="6" fill="#c7d2fe"/><text x="282" y="237" text-anchor="middle" font-size="12" font-weight="600" fill="#1e1b4b">S1</text>
+  <rect x="308" y="220" width="52" height="24" rx="0" fill="#a5b4fc"/><text x="334" y="237" text-anchor="middle" font-size="12" font-weight="600" fill="#1e1b4b">S2</text>
+  <rect x="360" y="220" width="52" height="24" rx="6" fill="#818cf8"/><text x="386" y="237" text-anchor="middle" font-size="12" font-weight="600" fill="#ffffff">S3</text>
+  <text x="334" y="266" text-anchor="middle" font-size="11.5" fill="#3730a3">definition, mechanism,</text>
+  <text x="334" y="282" text-anchor="middle" font-size="11.5" fill="#3730a3">conditions and exceptions</text>
+
+  <path d="M434,170 C470,170 470,98 506,98" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M434,230 C470,230 470,302 506,302" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- Track A -->
+  <rect x="510" y="24" width="446" height="160" rx="12" fill="#ecfdf5" stroke="#6ee7b7"/>
+  <text x="530" y="52" font-size="15" font-weight="700" fill="#064e3b">Track A, Fixed QA set</text>
+  <text x="936" y="52" text-anchor="end" font-size="12" fill="#047857">plan2v2/</text>
+  <text x="530" y="78" font-size="12.5" fill="#065f46">900 items on a 3 × 3 grid: scope (S1 to S3) × mode (M1 to M3)</text>
+  <text x="530" y="98" font-size="12.5" fill="#065f46">+ 517 opposite-label twins for True/False and Yes/No</text>
+  <text x="530" y="118" font-size="12.5" fill="#065f46">+ 22 two-turn follow-ups for ambiguous open questions</text>
+  <rect x="530" y="134" width="196" height="34" rx="8" fill="#d1fae5"/>
+  <text x="628" y="156" text-anchor="middle" font-size="12.5" font-weight="600" fill="#064e3b">3-judge panel, majority vote</text>
+  <line x1="728" y1="151" x2="760" y2="151" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="764" y="134" width="172" height="34" rx="8" fill="#a7f3d0"/>
+  <text x="850" y="156" text-anchor="middle" font-size="12.5" font-weight="600" fill="#064e3b">score + coverage</text>
+
+  <!-- Track B -->
+  <rect x="510" y="216" width="446" height="160" rx="12" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="530" y="244" font-size="15" font-weight="700" fill="#7c2d12">Track B, Concept-card elicitation</text>
+  <text x="936" y="244" text-anchor="end" font-size="12" fill="#c2410c">plan1/</text>
+  <text x="530" y="270" font-size="12.5" fill="#9a3412">Ask "what do you know about X?", then probe components,</text>
+  <text x="530" y="290" font-size="12.5" fill="#9a3412">mechanism, conditions and related concepts</text>
+  <text x="530" y="310" font-size="12.5" fill="#9a3412">Dedup the answer bullets, judge each card atom</text>
+  <rect x="530" y="326" width="196" height="34" rx="8" fill="#ffedd5"/>
+  <text x="628" y="348" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7c2d12">3-judge panel per atom</text>
+  <line x1="728" y1="343" x2="760" y2="343" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <rect x="764" y="326" width="172" height="34" rx="8" fill="#fed7aa"/>
+  <text x="850" y="348" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7c2d12">coverage, depth, breadth</text>
+</svg>
