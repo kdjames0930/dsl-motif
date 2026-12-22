@@ -1,7 +1,7 @@
-"""Local sentence-transformers embeddings for 1안 dedup, the same model as atom generation (motif-cli-toolkit
+"""Local sentence-transformers embeddings for Track B dedup, the same model as atom generation (motif-cli-toolkit
 config.json: BAAI/bge-base-en-v1.5, normalized). Run with a Python that has sentence-transformers:
 
-echo '{"model": "BAAI/bge-base-en-v1.5", "texts": ["..."]}' | <python> -I plan1/embed_local.py
+echo '{"model": "BAAI/bge-base-en-v1.5", "texts": ["..."]}' | <python> -I track_b/embed_local.py
 -> {"model": ..., "revision": "<snapshot hash>", "vectors": [[...], ...]}
 """
 import json

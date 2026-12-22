@@ -1,9 +1,10 @@
-"""Inspect model providers that call the subscription CLIs instead of an API (1안 judges).
+"""Inspect model providers that call the subscription CLIs instead of an API.
 
   claudecli/<model>  ->  claude -p  (system prompt replaced, no tools, response model verified)
   codexcli/<model>   ->  codex exec (model instructions file, read-only sandbox, tool use rejected)
+  agycli/<model>     ->  Antigravity CLI (Gemini subscription)
 
-Flags follow motif-cli-toolkit cli_backend.py (atom generation). API keys are removed from the child environment so
+Flags follow the CLI backend used for atom generation. API keys are removed from the child environment so
 the CLI uses its own subscription login. Temperature and max tokens cannot be set through the CLIs; codex does not
 report the responding model, so only the requested model is recorded for it.
 """
@@ -23,7 +24,7 @@ API_ENV = {'LETSUR_API_KEY', 'LETSUR_BASE_URL', 'ANTHROPIC_API_KEY', 'ANTHROPIC_
            'GOOGLEAI2_API_KEY', 'GOOGLEAI2_BASE_URL', 'OPENROUTER_API_KEY'}
 TIMEOUT = 900
 # The Claude API rejects an empty/whitespace system prompt, and omitting --system-prompt-file would load Claude Code's
-# own agent prompt. When the request has no system message (the evaluated model in 1안), send this neutral line.
+# own agent prompt. When the request has no system message (the evaluated model in Track B), send this neutral line.
 NEUTRAL_SYSTEM = 'You are a helpful assistant.'
 
 
@@ -66,7 +67,7 @@ class ClaudeCLI(ModelAPI):
 
     async def generate(self, input, tools, tool_choice, config):
         system, user = _split(input)
-        with tempfile.TemporaryDirectory(prefix='plan1_claudecli_') as d:
+        with tempfile.TemporaryDirectory(prefix='motif_claudecli_') as d:
             sysfile = Path(d) / 'system.md'
             sysfile.write_text(system.strip() or NEUTRAL_SYSTEM, encoding='utf-8')
             raw = await _run(['claude', '-p', '--safe-mode', '--model', self.model_name, '--system-prompt-file',
@@ -101,10 +102,10 @@ class CodexCLI(ModelAPI):
 
     async def generate(self, input, tools, tool_choice, config):
         system, user = _split(input)
-        with tempfile.TemporaryDirectory(prefix='plan1_codexcli_') as d:
+        with tempfile.TemporaryDirectory(prefix='motif_codexcli_') as d:
             sysfile, last = Path(d) / 'system.md', Path(d) / 'last.txt'
             sysfile.write_text(system.strip() or NEUTRAL_SYSTEM, encoding='utf-8')  # codex rejects a blank file
-            # 2안 answer judge only: its prompt asks for KEYPOINTS. 1안 prompts also have "units" but another shape.
+            # Track A judges only: their prompts ask for KEYPOINTS. Track B prompts also have "units" but another shape.
             unit = re.search(r'"units":\s*\{"([0-9a-f-]{36})":', system) if 'KEYPOINTS' in system else None
             schema_args = []
             if unit:
@@ -121,7 +122,7 @@ class CodexCLI(ModelAPI):
                 if size:
                     points.update(minItems=int(size[1]), maxItems=int(size[1]))
                 yes = {'type': 'boolean'}
-                if 'BEHAVIOR' in system:  # 2안 v2 interpretation judge (12/20): no ADDITIONAL_CONTENT, reports how the answer handles ambiguity
+                if 'BEHAVIOR' in system:  # Track A interpretation judge: no ADDITIONAL_CONTENT, reports how the answer handles ambiguity
                     extra = {'BEHAVIOR': object_schema(mentions_several=yes, states_assumption=yes, asks_back=yes)}
                 else:
                     extra = {'ADDITIONAL_CONTENT': object_schema(present=yes, quotes={'type': 'array', 'items': string})}
@@ -151,13 +152,11 @@ class CodexCLI(ModelAPI):
         return out
 
 
-# --- added for the team split kit (2026-12-12) -------------------------------------------------------------------
-
 @modelapi(name='agycli')
 class AgyCLI(ModelAPI):
-    """agycli/<model> -> Antigravity CLI (Gemini subscription), e.g. agycli/gemini-4-hydrogen-low (1안 Gemini judge).
+    """agycli/<model> -> Antigravity CLI (Gemini subscription), e.g. agycli/gemini-4-hydrogen-low.
 
-    agy keeps its own system prompt, so ours goes at the top of the user message (as in motif-cli-toolkit
+    agy keeps its own system prompt, so ours goes at the top of the user message (as in the atom-generation
     cli_backend.py). Any tool event is rejected, and so is a result whose status is not SUCCESS.
     """
     TOOL_EVENTS = {'tool_call', 'tool_use', 'tool_result', 'tool_execution', 'tool_call_started', 'tool_call_completed'}
@@ -190,7 +189,7 @@ class AgyCLI(ModelAPI):
         system, user = _split(input)
         message = (system.strip() + '\n\n' + user) if system.strip() else user
         stdin = json.dumps({'event': 'user', 'message': {'content': message}}, ensure_ascii=False) + '\n'
-        with tempfile.TemporaryDirectory(prefix='kit_agycli_') as d:
+        with tempfile.TemporaryDirectory(prefix='motif_agycli_') as d:
             raw = await _run(['agy', '--mode', 'plan', '--model', self.model_name, '--disable-slash-commands',
                               '--input-format', 'stream-json', '--output-format', 'stream-json'], stdin, d)
         events = [json.loads(l) for l in raw.splitlines() if l.strip()]
@@ -207,15 +206,3 @@ class AgyCLI(ModelAPI):
                                total_tokens=u.get('total_tokens', 0), input_tokens_cache_read=u.get('cache_read_tokens'),
                                reasoning_tokens=u.get('thinking_tokens'))
         return out
-
-
-@modelapi(name='skip')
-class Skip(ModelAPI):
-    """skip/<model>: a judge this person cannot run. Every call fails on purpose, so the sample stays pending and the
-    other judges' results are kept; a teammate fills it in later with judge2.py --fill (2안 stage B)."""
-
-    def __init__(self, model_name, base_url=None, api_key=None, config=None, **kwargs):
-        super().__init__(model_name=model_name, base_url=base_url, api_key=api_key, api_key_vars=[], config=config)
-
-    async def generate(self, input, tools, tool_choice, config):
-        raise RuntimeError(f'skipped: {self.model_name} is filled in by a teammate (stage B)')

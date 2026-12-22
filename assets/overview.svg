@@ -34,7 +34,7 @@
   <!-- Track A -->
   <rect x="510" y="24" width="446" height="160" rx="12" fill="#ecfdf5" stroke="#6ee7b7"/>
   <text x="530" y="52" font-size="15" font-weight="700" fill="#064e3b">Track A, Fixed QA set</text>
-  <text x="936" y="52" text-anchor="end" font-size="12" fill="#047857">plan2v2/</text>
+  <text x="936" y="52" text-anchor="end" font-size="12" fill="#047857">track_a/</text>
   <text x="530" y="78" font-size="12.5" fill="#065f46">900 items on a 3 × 3 grid: scope (S1 to S3) × mode (M1 to M3)</text>
   <text x="530" y="98" font-size="12.5" fill="#065f46">+ 517 opposite-label twins for True/False and Yes/No</text>
   <text x="530" y="118" font-size="12.5" fill="#065f46">+ 22 two-turn follow-ups for ambiguous open questions</text>
@@ -47,7 +47,7 @@
   <!-- Track B -->
   <rect x="510" y="216" width="446" height="160" rx="12" fill="#fff7ed" stroke="#fdba74"/>
   <text x="530" y="244" font-size="15" font-weight="700" fill="#7c2d12">Track B, Concept-card elicitation</text>
-  <text x="936" y="244" text-anchor="end" font-size="12" fill="#c2410c">plan1/</text>
+  <text x="936" y="244" text-anchor="end" font-size="12" fill="#c2410c">track_b/</text>
   <text x="530" y="270" font-size="12.5" fill="#9a3412">Ask "what do you know about X?", then probe components,</text>
   <text x="530" y="290" font-size="12.5" fill="#9a3412">mechanism, conditions and related concepts</text>
   <text x="530" y="310" font-size="12.5" fill="#9a3412">Dedup the answer bullets, judge each card atom</text>

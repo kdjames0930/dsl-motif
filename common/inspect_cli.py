@@ -1,4 +1,4 @@
-"""`inspect` entry point that registers the kit's CLI providers (claudecli/, codexcli/, agycli/, skip/) first."""
+"""`inspect` entry point that registers the CLI providers (claudecli/, codexcli/, agycli/) first."""
 import sys
 from pathlib import Path
 

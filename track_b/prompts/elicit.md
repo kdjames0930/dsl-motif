@@ -1,4 +1,4 @@
-# 1안 elicitation prompts (v2)
+# Track B elicitation prompts
 
 Q0 is one call. Q1–Q4 are four independent calls (no chat history), each given the Q0 bullets as already stated, following the Recursive-Taxonomy / Reflection prompts of Probing the Knowledge Boundary (Yang et al., ICML 2026). No system message; model default sampling; no length limit.
 Placeholders: `${concept}`, `${field}` (cards.py FIELDS), `${already}` (Q0 bullets, one per line, or "(none)").

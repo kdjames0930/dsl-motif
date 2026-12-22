@@ -1,6 +1,6 @@
-"""Merge several 1안 v2 logs of one evaluated model into one log (one sample per card) for report.py.
+"""Merge several Track B logs of one evaluated model into one log (one sample per card) for report.py.
 
-<venv>/bin/python -I plan1/merge_logs.py OUT.eval --model NAME IN.eval [IN.eval ...]
+<venv>/bin/python -I track_b/merge_logs.py OUT.eval --model NAME IN.eval [IN.eval ...]
 
 Later inputs win for a card that appears twice. Each sample gets metadata['route']: the generation provider and judge
 routes of the log it came from (plus the --replace routes, if that log was rescored), which report.py exports.
@@ -14,7 +14,7 @@ from inspect_ai.log import read_eval_log, write_eval_log
 
 
 def route(log):
-    o = next((e.options for e in (log.eval.scorers or []) if e.name == 'plan1_score'), None) or {
+    o = next((e.options for e in (log.eval.scorers or []) if e.name == 'track_b_score'), None) or {
         'judge_names': [], 'dedup_name': None}
     args = log.eval.task_args or {}
     return {'log': Path(log.location).parent.name + '/' + Path(log.location).name, 'generation': str(log.eval.model),
@@ -35,7 +35,7 @@ def main():
     for log in logs:
         r = route(log)
         for s in log.samples or []:
-            if not (s.scores or {}).get('plan1_score'):
+            if not (s.scores or {}).get('track_b_score'):
                 continue
             s.metadata = {**(s.metadata or {}), 'route': r}
             samples[s.id] = s
@@ -51,7 +51,7 @@ def main():
     base.status = 'success'
     write_eval_log(base, str(a.output))
     print(f'{a.output}  cards {len(base.samples)}  complete '
-          f"{sum(1 for s in base.samples if s.scores['plan1_score'].metadata.get('complete'))}  from {len(logs)} logs")
+          f"{sum(1 for s in base.samples if s.scores['track_b_score'].metadata.get('complete'))}  from {len(logs)} logs")
 
 
 if __name__ == '__main__':

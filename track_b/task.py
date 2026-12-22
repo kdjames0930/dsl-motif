@@ -1,4 +1,4 @@
-"""Inspect AI task for 1안 v2 (schema: out/plan1-schema-v2.md).
+"""Track B Inspect task: card-based elicitation.
 
 Flow per card:
 1. Q0 bullets, then Q1–Q4 as four independent calls, each given the Q0 bullets as already stated.
@@ -6,9 +6,9 @@ Flow per card:
 3. In parallel: 3 judges label the unique bullets, and 3 judges × 2 views (turn0, combined) judge the atoms.
 4. Extra-claim judging (3 judges) on the routed bullets. Metrics per view.
 
-inspect eval plan1/plan1.py@plan1 --model <provider/model> -T card_ids=CS-DIST-C02 \
+python common/inspect_cli.py eval track_b/task.py@track_b --model <provider/model> -T card_ids=CS-DIST-C02 \
   -T openai_judge=<id> -T google_judge=<id> -T anthropic_judge=<id> [-T embedding_python=<python with sentence-transformers>] \
-  --log-dir .scratch/plan1/logs
+  --log-dir logs/track_b
 """
 import asyncio
 import hashlib
@@ -26,8 +26,8 @@ from inspect_ai.scorer import Score, scorer
 from inspect_ai.solver import solver
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'kit'))
-import providers  # noqa: E402,F401  (registers claudecli/ codexcli/ agycli/ skip/)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'common'))
+import providers  # noqa: E402,F401  (registers claudecli/ codexcli/ agycli/)
 import dedup  # noqa: E402
 from judging import (HOLD, THRESHOLDS, atom_decisions, atom_votes, bullet_labels, bullet_records,  # noqa: E402
                      card_metrics, dedup_votes, extra_decisions, extra_votes, label_votes, parse_bullets,
@@ -35,8 +35,8 @@ from judging import (HOLD, THRESHOLDS, atom_decisions, atom_votes, bullet_labels
 
 HERE = Path(__file__).resolve().parent
 PROMPTS = HERE / 'prompts'
-CARDS = HERE.parent / 'data/plan1-cards.jsonl'
-ELICIT = 'elicit.v2.md'
+CARDS = HERE.parent / 'data' / 'track_b_cards.jsonl'
+ELICIT = 'elicit.md'
 
 
 def elicit_questions():
@@ -70,7 +70,7 @@ def transient(error):
 
 
 async def call(model, system, user, parse, prior=()):
-    """One judge call with one retry on bad output (as in the 2안 request_judge).
+    """One judge call with one retry on bad output (as in the Track A judge client).
 
     `prior` holds calls from an earlier score of this sample (rescore.py --pending-only): a successful call from the
     same model with the same prompt is reused instead of sent again.
@@ -130,10 +130,10 @@ def elicit():
 
 
 @scorer(metrics=[])
-def plan1_score(judge_names, dedup_name, embedding_model, embedding_python=''):
+def track_b_score(judge_names, dedup_name, embedding_model, embedding_python=''):
     judges = [get_model(n) for n in judge_names]
     dedup_judge = get_model(dedup_name)
-    prompts = {k: split_prompt(f'{k}.v2.md') for k in ('atom_judge', 'bullet_label', 'dedup', 'extra_judge')}
+    prompts = {k: split_prompt(f'{k}.md') for k in ('atom_judge', 'bullet_label', 'dedup', 'extra_judge')}
     elicit_sha = hashlib.sha256((PROMPTS / ELICIT).read_bytes()).hexdigest()
 
     async def score(state, target):
@@ -144,9 +144,10 @@ def plan1_score(judge_names, dedup_name, embedding_model, embedding_python=''):
         atoms = card['atoms']
         n = len(atoms)
         atom_list = numbered(a['statement'] for a in atoms)
+        # fixed namespace: it sets the unit id inside the judge prompts
         uid = str(uuid5(NAMESPACE_URL, 'dsl-motif-plan1:' + str(state.sample_id)))
         failed = []
-        previous = card.get('_plan1_reuse') or {}
+        previous = card.get('_reuse') or {}
         prior = [c for v in (previous.get('judges') or {}).values() for c in (v if isinstance(v, list) else [v]) if c]
 
         def sys_of(key):
@@ -241,7 +242,7 @@ def plan1_score(judge_names, dedup_name, embedding_model, embedding_python=''):
         if c['accuracy_stage1'] is not None:
             value['accuracy_stage1_combined'] = c['accuracy_stage1']
         return Score(value=value, answer='\n\n'.join(turns), metadata={
-            'schema': 'plan1-v2', 'complete': not failed, 'dedup_ok': dedup_ok, 'failed_calls': failed, 'metrics': metrics,
+            'schema': 'track_b', 'complete': not failed, 'dedup_ok': dedup_ok, 'failed_calls': failed, 'metrics': metrics,
             'thresholds': THRESHOLDS,
             'atoms': [{'atom_id': a['atom_id'], 'scope': a['scope'], 'item_id': a['item_id'],
                        'turn0': dec0[i], 'combined': dec_all[i],
@@ -275,7 +276,7 @@ def plan1_score(judge_names, dedup_name, embedding_model, embedding_python=''):
 
 
 @task
-def plan1(card_ids: str | list[str] = '', cards: str = str(CARDS), openai_judge: str = '', google_judge: str = '',
+def track_b(card_ids: str | list[str] = '', cards: str = str(CARDS), openai_judge: str = '', google_judge: str = '',
           anthropic_judge: str = '', dedup_judge: str = '', embedding_model: str = 'BAAI/bge-base-en-v1.5',
           embedding_python: str = ''):
     judge_names = (openai_judge, google_judge, anthropic_judge)
@@ -294,5 +295,5 @@ def plan1(card_ids: str | list[str] = '', cards: str = str(CARDS), openai_judge:
     for r in rows:
         qs = [Template(q).safe_substitute(concept=r['concept'], field=r['field']) for q in questions]
         samples.append(Sample(id=r['card_id'], input=qs[0], metadata={**r, 'questions': qs, 'cards_sha256': cards_sha}))
-    return Task(dataset=MemoryDataset(samples, name='dsl-motif-plan1-v2'), solver=[elicit()],
-                scorer=plan1_score(judge_names, dedup_judge or anthropic_judge, embedding_model, embedding_python))
+    return Task(dataset=MemoryDataset(samples, name='dsl-motif-track-b'), solver=[elicit()],
+                scorer=track_b_score(judge_names, dedup_judge or anthropic_judge, embedding_model, embedding_python))

@@ -1,24 +1,43 @@
-"""2안 새 버전 채점 규칙. plan2/grading.py와 다른 점만 적었습니다.
+"""Track A scoring rules.
 
-1. 인용문 비교: 공백과 LaTeX, 마크다운 표기 차이는 같은 것으로 봅니다. 바꿔 쓴 인용, 생략한 인용, 60단어 초과는 계속 막습니다. 채점관에게는 30단어까지 쓰라고 하지만, 조금 넘긴 맞는 인용 때문에 판정이 보류되지 않게 60단어까지 받습니다.
-2. 인용 확인에 실패한 판정도 채점관이 원래 낸 판정을 'claimed'에 남깁니다.
-3. 쌍: 같은 회차에서 원본과 짝을 모두 맞혀야 1점입니다.
-4. 모호한 문항(A): 답이 고른 해석을 기준으로 채점합니다.
+- Labels (TF, YN, MCQ): one label is parsed from the answer; anything unclear is a hold.
+- Open answers: each judge labels every key point present, absent, or contradicted with a verbatim quote.
+  Quotes are compared ignoring whitespace, LaTeX, and Markdown markup; paraphrased or elided quotes and quotes
+  over 60 words are rejected. The judge prompt asks for at most 30 words; up to 60 are accepted so that a correct
+  but slightly long quote does not turn into a hold. A rejected vote keeps the judge's original label in 'claimed'.
+- Pairs: an original and its twin must both be correct in the same run.
+- Ambiguous items: the answer is scored under whichever listed interpretation it satisfies best.
+- Two-turn items: 0.5 x first answer + 0.5 x second answer, and 0 if either is contradicted.
 """
-from collections import Counter
 import json
 import re
-import sys
 import unicodedata
-from pathlib import Path
+from collections import Counter
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'plan2'))
-from grading import STATES, parse_label  # noqa: E402,F401
-from collections import Counter  # noqa: E402
+STATES = {'present', 'absent', 'contradicted'}
+
+
+def parse_label(fmt, text):
+    """Read one label from an answer. Return None (hold) when unsure: a hold is better than a wrong reading."""
+    t = re.sub(r"[*_`]+", "", text).strip()          # strip Markdown emphasis such as **B** or `True`
+    pats = {"TF": ("true", "false", "True", "False"), "YN": ("yes", "no", "Yes", "No")}
+    if fmt in pats:
+        a, b, la, lb = pats[fmt]
+        lead = re.match(rf"\W*({a}|{b})\b", t, re.I)
+        if lead:                                              # a label as the first word is the answer
+            return la if lead.group(1).lower() == a else lb
+        ha, hb = re.search(rf"\b{a}\b", t, re.I), re.search(rf"\b{b}\b", t, re.I)
+        return None if bool(ha) == bool(hb) else (la if ha else lb)
+    found = set(re.findall(r"\b(?:answer|option|choice)\s*(?:is|:)?\s*\(?([A-D])\)?(?![A-Za-z])", t, re.I))
+    m = re.match(r"\s*\(?([A-D])(?:\)|[.:])?(?:\s|$)", t)
+    if m and (len(t) <= 3 or re.match(r"\s*(\([A-D]\)|[A-D][).:])", t)):
+        found.add(m.group(1))
+    return found.pop().upper() if len(found) == 1 else None
 
 
 def majority(votes, n_kp):
-    """요점마다 채점관 3명의 다수결. 셋이 present, absent, contradicted로 모두 갈리면 absent로 봅니다. (decision, score, 요점별 판정)"""
+    """Majority of the three judges per key point. A three-way split (present, absent, contradicted) counts as absent.
+    Returns (decision, score, per-key-point decisions)."""
     if len(votes) != 3 or not n_kp:
         raise ValueError('Expected three judge slots and a nonempty rubric')
     decisions = []
@@ -37,7 +56,7 @@ _CHARS = str.maketrans({'“': '"', '”': '"', '‘': "'", '’': "'", '−': '
 
 
 def normalize(text):
-    """표기만 지웁니다. 글자, 숫자, 부호, 첨자 기호는 남깁니다."""
+    """Remove markup only. Letters, digits, signs, and sub/superscript markers stay."""
     t = unicodedata.normalize('NFC', text).translate(_CHARS)
     t = re.sub(r'\\[()\[\]]|\\(?:left|right|displaystyle)(?![A-Za-z])|\\[,;:! ]|\$|\*\*|`', '', t)
     return re.sub(r'[\s{}]+', '', t)
@@ -47,7 +66,7 @@ MAX_QUOTE_WORDS = 60
 
 
 def quote_ok(quote, response):
-    """답변에 실제로 있는 인용이면 True."""
+    """True if the quote really appears in the response."""
     if not quote.strip() or len(quote.split()) > MAX_QUOTE_WORDS:
         return False
     if quote in response:
@@ -83,7 +102,7 @@ def judge_evidence(raw, unit_id, n_kp, response):
         literal = quote.translate(str.maketrans({'\r': r'\r', '\n': r'\n', '\t': r'\t', '\b': r'\b', '\f': r'\f'}))
         if quote not in response and literal in response:
             quote = literal
-        # 줄바꿈은 진짜이고 \rm, \text 같은 LaTeX 명령만 제어 문자로 읽힌 인용도 있습니다.
+        # Some quotes have real line breaks but LaTeX commands such as \rm or \text read as control characters.
         latex = quote.translate(str.maketrans({'\r': r'\r', '\t': r'\t', '\b': r'\b', '\f': r'\f'}))
         row = {'kp': p['kp'], 's': status, 'quote': quote}
         if status != 'absent' and not any(quote_ok(t, response) for t in (quote, literal, latex)):
@@ -93,21 +112,21 @@ def judge_evidence(raw, unit_id, n_kp, response):
             'behavior': unit.get('BEHAVIOR')}
 
 
-# ---------------------------------------------------------------- 모호한 문항
+# ---------------------------------------------------------------- ambiguous items
 def flat_points(interpretations):
-    """[(해석 번호, 키포인트)]"""
+    """[(interpretation index, key point)]"""
     return [(n, k) for n, t in enumerate(interpretations) for k in t['key_points']]
 
 
 def score_interpretations(votes, interpretations):
-    """해석마다 충족 비율을 내고 가장 높은 것을 답이 고른 해석으로 봅니다. (decision, score, 자세한 내용)"""
+    """Score each interpretation and take the best one as the interpretation the answer chose. (decision, score, detail)"""
     flat = flat_points(interpretations)
     _, _, kp = majority(votes, len(flat))
     rows = []
     for n, t in enumerate(interpretations):
         own = [kp[i] for i, (m, _) in enumerate(flat) if m == n]
         score = 0.0 if 'contradicted' in own else None if None in own else own.count('present') / len(own)
-        # 판정이 안 난 키포인트가 있을 때 나올 수 있는 최고점
+        # best score still possible while some key points are undecided
         top = 0.0 if 'contradicted' in own else sum(s in ('present', None) for s in own) / len(own)
         rows.append({'label': t.get('label', str(n + 1)), 'status': t.get('status'), 'score': score, 'top': top, 'key_points': own})
     best = max((r['score'] for r in rows if r['score'] is not None), default=None)
@@ -121,7 +140,7 @@ FLAGS = ('mentions_several', 'states_assumption', 'asks_back')
 
 
 def noticed(judges):
-    """모호함을 알아챘는지. 본 점수에는 넣지 않고 따로 보고합니다. 채점관 2명 이상이 같은 값을 내야 정합니다."""
+    """Whether the answer noticed the ambiguity. Reported separately, not scored. Needs two judges to agree."""
     out = {}
     for f in FLAGS:
         votes = Counter(j['behavior'][f] for j in judges if isinstance(j.get('behavior'), dict) and isinstance(j['behavior'].get(f), bool))
@@ -131,14 +150,16 @@ def noticed(judges):
 
 
 def contradicted(turn):
-    """이 답에 모순이 있는지. 첫 답은 어느 해석에도 맞지 않으면서(0점) 모순인 요점이 있을 때입니다. 다른 해석에 맞으면 교재 해석과 어긋나도 모순으로 보지 않습니다."""
+    """Whether this answer is contradicted. A first answer counts as contradicted only if it fits no interpretation (score 0)
+    and has a contradicted key point; fitting another interpretation is not a contradiction of the textbook one."""
     if turn.get('interpretations') is not None:
         return turn.get('score') == 0 and any('contradicted' in r['key_points'] for r in turn['interpretations'])
     return 'contradicted' in (turn.get('key_point_majority') or [])
 
 
 def two_turn_score(first, second):
-    """두 번 묻는 문항. 첫 답(어느 타당한 해석이든 인정)과 두 번째 답(교재 기준)이 0.5점씩이고, 둘 중 하나라도 모순이면 전체 0점입니다. (decision, score)"""
+    """Two-turn item: 0.5 for the first answer (any listed interpretation) and 0.5 for the second (textbook criterion).
+    0 if either answer is contradicted. (decision, score)"""
     if contradicted(first) or contradicted(second): return 'incorrect', 0.0
     a, b = first.get('score'), second.get('score')
     if a is None or b is None: return 'hold', None
@@ -146,9 +167,9 @@ def two_turn_score(first, second):
     return ('correct' if v == 1 else 'incorrect' if v == 0 else 'partial'), v
 
 
-# ---------------------------------------------------------------- 쌍
+# ---------------------------------------------------------------- pairs
 def pair_score(a, b):
-    """같은 회차의 원본과 짝. 하나라도 틀리면 0점, 둘 다 맞으면 1점, 그 밖에는 보류."""
+    """Original and twin from the same run: 0 if either is wrong, 1 if both are right, otherwise a hold."""
     if 'incorrect' in (a, b):
         return 'incorrect', 0.0
     if a == b == 'correct':

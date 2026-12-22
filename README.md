@@ -34,7 +34,7 @@ Every concept has a **knowledge card**: a short list of **atoms**, which are sin
 | Formats | Open answer, True/False, multiple choice, scenario Yes/No | Free-form bullet lists |
 | Grading | Exact label match, or key points judged by a 3-model panel | Each atom judged present, partial, absent, or contradicted by a 3-model panel |
 | Main output | Mean score with coverage, by domain, scope, mode, and format | Atom coverage, depth profile, breadth, accuracy, and a per-card verdict |
-| Code | [`plan2v2/`](plan2v2) | [`plan1/`](plan1) |
+| Code | [`track_a/`](track_a) | [`track_b/`](track_b) |
 
 **Why two tracks?** A targeted question tells you whether a model can retrieve one fact when asked directly. Open elicitation tells you what the model brings up on its own and how deep it goes. Track A gives a stable, comparable score. Track B shows the shape of a model's knowledge.
 
@@ -130,8 +130,8 @@ Rules for open answers:
 - **Any contradicted key point makes the item 0.** This also applies to two-turn items: a contradiction in either answer gives 0.
 - **Otherwise the score is the share of key points marked present.**
 - **A three-way split** (present, absent, contradicted) counts as absent. If the split involves a voided quote, the key point stays undecided and the item is a **hold**.
-- **Accepted expressions** (equivalent names, notations, or normalizations) are shown to the judges when an item has them. Items without them use the v1 judge prompt unchanged, so scores stay comparable.
-- **Judge failures** (API errors, bad JSON) are marked `pending`, and `judge_again.py` re-scores only those.
+- **Accepted expressions** (equivalent names, notations, or normalizations) are shown to the judges when an item has them. Items without them use the original judge prompt unchanged, so scores stay comparable.
+- **Judge failures** (API errors, bad JSON) are marked `pending`, and `track_a/rejudge.py` re-scores only those.
 
 The report gives the mean over graded items together with **coverage** (graded / total). Holds are excluded from the mean and reported separately. It also breaks scores down by domain, scope, mode, format, and S × M cell. For pairs it adds the single-statement accuracy and the share of "True" and "Yes" answers, which shows label bias.
 
@@ -152,7 +152,7 @@ A contradicted atom blocks the *know* verdict until it is reviewed.
 ## Results
 
 > [!NOTE]
-> v2 results are being collected. The table below is filled from `report2.py` output with `plan2v2/results_table.py` (see [Reporting results](#reporting-results)).
+> v2 results are being collected. The table below is filled from `track_a/report.py` output with `track_a/results_table.py` (see [Reporting results](#reporting-results)).
 
 **Track A, v2 set.** Mean score over graded items. True/False and Yes/No columns are pair scores, and open answers include the two-turn replacement.
 
@@ -173,7 +173,7 @@ git clone https://github.com/kdjames0930/dsl-motif.git
 cd dsl-motif
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -I plan2v2/test_v2.py        # grading rule tests, no model calls
+python -I tests/test_track_a.py     # scoring rule tests, no model calls
 ```
 
 ### 2. Get the data
@@ -184,7 +184,7 @@ The dataset is public on Hugging Face:
 hf download jae9393/dsl-motif --repo-type dataset --local-dir data
 ```
 
-This puts `set_v2.jsonl`, `set_v2.manifest.json`, and `plan1-cards.jsonl` in `data/`. The task checks the set file against the SHA-256 in its manifest and refuses to run on a modified copy.
+This puts `track_a.jsonl`, `track_a.manifest.json`, and `track_b_cards.jsonl` in `data/`, where both tasks look by default. Track A checks the set file against the SHA-256 in its manifest and refuses to run on a modified copy. To check the whole pipeline with a fake model (no API calls), run `python -I tests/test_track_a.py --e2e`.
 
 ### 3. Choose judges
 
@@ -194,26 +194,26 @@ Judges are passed as Inspect model IDs. Keep the same three judges for every mod
 | --- | --- | --- |
 | `openai/<model>`, `anthropic/<model>`, other Inspect providers | [Inspect model provider](https://inspect.aisi.org.uk/providers.html) | that provider's API key |
 | `google/<model>` or a bare OpenRouter ID | OpenRouter chat completions | `OPENROUTER_API_KEY` |
-| `codexcli/<model>`, `claudecli/<model>` | Local Codex or Claude Code CLI login ([`kit/providers.py`](kit/providers.py)) | the CLI's own login |
+| `codexcli/<model>`, `claudecli/<model>` | Local Codex or Claude Code CLI login ([`common/providers.py`](common/providers.py)) | the CLI's own login |
 
-The defaults in `plan2v2/motif2.py` are the panel used for the results above: `codexcli/gpt-6.1-terra`, `google/gemini-3.8-flash`, `claudecli/claude-haiku-5-5`.
+The defaults in `track_a/task.py` are the panel used for the results above: `codexcli/gpt-6.1-terra`, `google/gemini-3.8-flash`, `claudecli/claude-haiku-5-5`.
 
 ### 4. Run Track A
 
-`kit/kit_inspect.py` is the `inspect` command with the CLI providers registered.
+`common/inspect_cli.py` is the `inspect` command with the CLI providers registered.
 
 ```bash
 export OPENAI_API_KEY=...  ANTHROPIC_API_KEY=...  OPENROUTER_API_KEY=...
 
 # main set: 900 items + 517 twins
-python kit/kit_inspect.py eval plan2v2/motif2.py@motif2 --model openai/YOUR_MODEL \
-  -T set_file=data/set_v2.jsonl -T part=main \
+python common/inspect_cli.py eval track_a/task.py@track_a --model openai/YOUR_MODEL \
+  -T part=main \
   -T openai_judge=openai/JUDGE_A -T google_judge=google/JUDGE_B -T anthropic_judge=anthropic/JUDGE_C \
   --log-dir logs
 
 # two-turn follow-ups: 22 conversations
-python kit/kit_inspect.py eval plan2v2/motif2.py@motif2 --model openai/YOUR_MODEL \
-  -T set_file=data/set_v2.jsonl -T part=two_turn \
+python common/inspect_cli.py eval track_a/task.py@track_a --model openai/YOUR_MODEL \
+  -T part=two_turn \
   -T openai_judge=openai/JUDGE_A -T google_judge=google/JUDGE_B -T anthropic_judge=anthropic/JUDGE_C \
   --log-dir logs
 ```
@@ -221,19 +221,19 @@ python kit/kit_inspect.py eval plan2v2/motif2.py@motif2 --model openai/YOUR_MODE
 Add `-T closed_only=true --limit 20` for a quick connection check without judges.
 
 ```bash
-python plan2v2/judge_again.py logs/MAIN.eval logs/MAIN.fixed.eval     # retry failed judge calls only
-python plan2v2/report2.py logs/MAIN.fixed.eval logs/TWO_TURN.eval --json report.json
+python track_a/rejudge.py logs/MAIN.eval logs/MAIN.fixed.eval     # retry failed judge calls only
+python track_a/report.py logs/MAIN.fixed.eval logs/TWO_TURN.eval --json report.json
 ```
 
 Pass the main log and the two-turn log of the same run together, so the two-turn scores replace the matching items.
 
 ### Reporting results
 
-Write one `report2.py` JSON per run, then build the results table. Runs of the same model are averaged, and the run-to-run SD is shown when there are two or more.
+Write one `track_a/report.py` JSON per run, then build the results table. Runs of the same model are averaged, and the run-to-run SD is shown when there are two or more.
 
 ```bash
-python plan2v2/results_table.py reports/*.json                    # print the Markdown table
-python plan2v2/results_table.py reports/*.json --readme README.md  # replace the table in this README
+python track_a/results_table.py reports/*.json                    # print the Markdown table
+python track_a/results_table.py reports/*.json --readme README.md  # replace the table in this README
 ```
 
 When you report results, include the evaluated model ID, the three judge IDs, the dataset revision, and the coverage column.
@@ -242,13 +242,13 @@ When you report results, include the evaluated model ID, the three judge IDs, th
 
 ```bash
 pip install sentence-transformers          # local embeddings for dedup (BAAI/bge-base-en-v1.5)
-python kit/kit_inspect.py eval plan1/plan1.py@plan1 --model openai/YOUR_MODEL \
+python common/inspect_cli.py eval track_b/task.py@track_b --model openai/YOUR_MODEL \
   -T openai_judge=openai/JUDGE_A -T google_judge=openrouter/google/JUDGE_B -T anthropic_judge=anthropic/JUDGE_C \
-  --log-dir logs/plan1
-python plan1/report.py logs/plan1/RUN.eval --json > plan1_report.json
+  --log-dir logs/track_b
+python track_b/report.py logs/track_b/RUN.eval --json > track_b_report.json
 ```
 
-Use `-T card_ids=CARD_ID` to try one card first. `kit/judge1.py IN.eval OUT.eval --pending-only` re-judges only incomplete cards and reuses every successful judge call.
+Use `-T card_ids=CARD_ID` to try one card first. `track_b/rejudge.py IN.eval OUT.eval --pending-only` re-judges only incomplete cards and reuses every successful judge call.
 
 > [!IMPORTANT]
 > Inspect logs contain the questions, reference answers, and model responses. Please do not post them where web crawlers can pick them up, and keep API keys out of logs and source control.
@@ -257,27 +257,27 @@ Use `-T card_ids=CARD_ID` to try one card first. `kit/judge1.py IN.eval OUT.eval
 
 ```
 dsl-motif/
-├── plan2v2/                  Track A (v2)
-│   ├── motif2.py             Inspect task: main set and two-turn part
-│   ├── grading2.py           key-point majority, pair, interpretation, and two-turn scoring
-│   ├── report2.py            summary tables and JSON export
-│   ├── results_table.py      results table for this README from report2 JSON
-│   ├── judge_again.py        re-score only failed judge calls
-│   ├── build_set.py          builds set_v2.jsonl from the reviewed item pool (maintainers)
-│   ├── test_v2.py            rule tests; with a pool zip also a fake-model end-to-end run
-│   └── *.md                  judge prompts (answer v4, interpretation v1/v2)
-├── plan2/                    v1 code that v2 still imports (label parser, judge client, v3 prompt)
-├── plan1/                    Track B
-│   ├── plan1.py              Inspect task: elicitation, dedup, judging, metrics
+├── track_a/                  Track A: fixed QA set
+│   ├── task.py               Inspect task: main set and two-turn part
+│   ├── scoring.py            label parsing, key-point majority, pair, interpretation, and two-turn scoring
+│   ├── judge_client.py       OpenRouter judge calls with one retry
+│   ├── report.py             summary tables and JSON export
+│   ├── results_table.py      results table for this README from report JSON
+│   ├── rejudge.py            re-score only failed judge calls
+│   └── prompts/              answer and interpretation judge prompts
+├── track_b/                  Track B: concept-card elicitation
+│   ├── task.py               Inspect task: elicitation, dedup, judging, metrics
 │   ├── judging.py            vote parsing, majority, card metrics
 │   ├── dedup.py              embedding + LLM deduplication
+│   ├── embed_local.py        local sentence-transformers embeddings
 │   ├── report.py             per-card table and JSON export
 │   ├── merge_logs.py         merge partial logs of one model
+│   ├── rejudge.py            re-judge saved logs
 │   └── prompts/              elicitation and judge prompts
-├── kit/
-│   ├── providers.py          claudecli/ and codexcli/ Inspect providers
-│   ├── kit_inspect.py        `inspect` entry point with those providers
-│   └── judge1.py             re-judge saved Track B logs
+├── common/
+│   ├── providers.py          claudecli/, codexcli/, agycli/ Inspect providers (subscription CLIs)
+│   └── inspect_cli.py        `inspect` entry point with those providers
+├── tests/test_track_a.py     scoring rule tests and a fake-model end-to-end run
 ├── assets/overview.svg
 └── LICENSE                   MIT
 ```

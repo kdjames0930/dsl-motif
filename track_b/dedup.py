@@ -1,4 +1,4 @@
-"""1안 v2 bullet dedup: embedding cosine (≥0.92 merge, 0.80–0.92 LLM decides), as in Probing the Knowledge Boundary §3.3.
+"""Track B bullet dedup: embedding cosine (≥0.92 merge, 0.80–0.92 LLM decides), as in Probing the Knowledge Boundary §3.3.
 
 Default embedding: BAAI/bge-base-en-v1.5 (local sentence-transformers, normalized), the model and 0.92 threshold
 used for atom generation (motif-cli-toolkit config.json). See embed() for the other options.

@@ -1,10 +1,10 @@
-"""Per-card 1안 v2 table from an Inspect log.
+"""Per-card Track B table from an Inspect log.
 
-<venv>/bin/python -I plan1/report.py LOG [--json] [--reviews REVIEWS.json] [--run-tag run1]
+<venv>/bin/python -I track_b/report.py LOG [--json] [--reviews REVIEWS.json] [--run-tag run1]
 
---json prints the dashboard export (report_type "plan1", schema "plan1-v2"): run metadata with settings_id,
+--json prints the dashboard export (report_type "track_b", schema "track_b"): run metadata with settings_id,
 aggregate groups (overall, domain, book, concept, scope) for the turn0 and combined views, and per-card detail
-including per-atom decisions (for the 2안 comparison on overlapping atoms).
+including per-atom decisions (for comparison with Track A on overlapping atoms).
 
 REVIEWS.json: {"<atom_id>": "confirmed" | "overturned", ...} from the human check of contradicted atoms (B1).
 With it, metrics are recomputed from the stored decisions, so no judge is called again.
@@ -39,7 +39,7 @@ def recompute(meta, reviews):
 
 def rows(log, reviews):
     for s in log.samples or []:
-        sc = (s.scores or {}).get('plan1_score')
+        sc = (s.scores or {}).get('track_b_score')
         if not sc:
             continue
         meta = sc.metadata
@@ -96,11 +96,11 @@ def scope_stats(cards, view):
 
 def export(log, out, reviews, run_tag):
     args = log.eval.task_args or {}
-    metas = [sc.metadata for s in log.samples or [] if (sc := (s.scores or {}).get('plan1_score'))]
+    metas = [sc.metadata for s in log.samples or [] if (sc := (s.scores or {}).get('track_b_score'))]
     shas = {json.dumps(m.get('prompt_sha256'), sort_keys=True) for m in metas}
     revs = {m.get('embedding_revision') for m in metas}
     thresholds = {json.dumps(m.get('thresholds'), sort_keys=True) for m in metas}
-    cards_path = Path(args.get('cards') or Path(__file__).resolve().parent.parent / '.scratch/plan1/cards.jsonl')
+    cards_path = Path(args.get('cards') or Path(__file__).resolve().parent.parent / 'data/track_b_cards.jsonl')
     logged = {(s.metadata or {}).get('cards_sha256') for s in log.samples or []} - {None}
     config = log.eval.model_generate_config.model_dump(mode='json', exclude_none=True)
     for key in ('max_connections', 'max_retries', 'timeout', 'attempt_timeout', 'adaptive_connections',
@@ -108,7 +108,7 @@ def export(log, out, reviews, run_tag):
         config.pop(key, None)
     settings = {
         # cards file hash recorded at run time; older logs fall back to the current file
-        'schema': 'plan1-v2', 'cards_sha256': logged.pop() if len(logged) == 1 else (
+        'schema': 'track_b', 'cards_sha256': logged.pop() if len(logged) == 1 else (
             hashlib.sha256(cards_path.read_bytes()).hexdigest() if cards_path.exists() else None),
         'card_ids': sorted(c['card_id'] for c in out), 'model': str(log.eval.model),
         'generation_config': config,
@@ -131,7 +131,7 @@ def export(log, out, reviews, run_tag):
         groups[view] = {k: group_stats(v, view) for k, v in sorted(keyed.items())}
         groups[view].update(scope_stats(out, view))
     return {
-        'report_type': 'plan1', 'schema': 'plan1-v2', 'status': log.status, 'model': str(log.eval.model),
+        'report_type': 'track_b', 'schema': 'track_b', 'status': log.status, 'model': str(log.eval.model),
         'run_id': log.eval.run_id or log.eval.eval_id, 'created_at': log.eval.created, 'run_tag': run_tag,
         'n_expected_full_run': 150, 'n_cards': len(out),
         'settings': settings,

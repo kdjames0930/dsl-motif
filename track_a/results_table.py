@@ -1,8 +1,8 @@
-"""Build the Track A results table from report2.py JSON files.
+"""Build the Track A results table from track_a/report.py JSON files.
 
-  python plan2v2/results_table.py REPORT.json [REPORT.json ...] [--readme README.md] [--names names.json]
+  python track_a/results_table.py REPORT.json [REPORT.json ...] [--readme README.md] [--names names.json]
 
-Each REPORT.json is what `report2.py LOGS --json REPORT.json` writes: one entry per run (the main log and the
+Each REPORT.json is what `track_a/report.py LOGS --json REPORT.json` writes: one entry per run (the main log and the
 two-turn log of that run counted together). Runs of the same evaluated model are averaged; the run SD is shown
 when a model has two or more runs. Rows are sorted by overall score.
 

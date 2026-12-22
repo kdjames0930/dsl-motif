@@ -1,6 +1,6 @@
-"""1안 v2: bullet parsing, judge-output parsing, majorities, routing, and per-card metrics. Stdlib only (Python 3.9+).
+"""Track B: bullet parsing, judge-output parsing, majorities, routing, and per-card metrics. Stdlib only (Python 3.9+).
 
-Schema: out/plan1-schema-v2.md (confirmed 2026-12-10).
+Schema confirmed 2026-12-10.
 """
 from collections import Counter
 import json
@@ -13,7 +13,7 @@ SOURCE_STATES = {'supported', 'contradicted', 'not_in_source'}
 OWN_STATES = {'correct', 'incorrect', 'cannot_judge'}
 VALUE = {'present': 1.0, 'partial': 0.5, 'absent': 0.0, 'contradicted': 0.0}
 THRESHOLDS = {'know_coverage': 0.7, 'know_depth': 2, 'unknown_coverage': 0.3, 'min_accuracy_facts': 5,
-              'version': 'provisional-v1'}  # calibrated later against 2안 (C1)
+              'version': 'provisional-v1'}  # to be calibrated against Track A
 HOLD = 'hold'
 
 BULLET = re.compile(r'^\s*(?:[-*•‣▪◦–]|\d{1,3}[.)])\s+(.*\S)\s*$')
@@ -69,7 +69,7 @@ def show_bullets(bullets):
 # ---------------------------------------------------------------- judge output
 
 def load_unit(raw, unit_id):
-    """Parse a judge's one-line JSON (fenced or not) and return its unit. Same LaTeX repair as 2안 grading.py."""
+    """Parse a judge's one-line JSON (fenced or not) and return its unit. Same LaTeX repair as track_a/scoring.py."""
     text = raw.strip()
     fence = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", text, re.IGNORECASE | re.DOTALL)
     text = fence.group(1) if fence else text
