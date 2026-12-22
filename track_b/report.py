@@ -20,7 +20,7 @@ from pathlib import Path
 from inspect_ai.log import read_eval_log
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from judging import card_metrics  # noqa: E402
+from judging import SCORE_WEIGHTS, card_metrics, card_score  # noqa: E402
 
 KEYS = ('coverage', 'coverage_strict', 'coverage_lenient', 'depth_profile', 'hold_by_scope', 'depth',
         'accuracy_stage1', 'accuracy_stage2', 'extra', 'off_topic_ratio', 'errors_by_scope', 'contradicted',
@@ -122,6 +122,8 @@ def export(log, out, reviews, run_tag):
     routes = Counter(json.dumps(c['route'], sort_keys=True) for c in out if c.get('route'))
     if routes:  # merged run (merge_logs.py): cards came from several logs with different call routes
         settings['routes'] = [{'n_cards': n, **json.loads(r)} for r, n in sorted(routes.items())]
+    for c in out:
+        c['score'] = card_score(c)
     groups = {}
     keyed = defaultdict(list)
     for c in out:
@@ -130,13 +132,16 @@ def export(log, out, reviews, run_tag):
     for view in ('turn0', 'combined'):
         groups[view] = {k: group_stats(v, view) for k, v in sorted(keyed.items())}
         groups[view].update(scope_stats(out, view))
+    score = {k: {'score': mean(c['score'] for c in v), 'n_scored': sum(c['score'] is not None for c in v), 'n': len(v)}
+             for k, v in sorted(keyed.items()) if not k.startswith(('book/', 'concept/'))}
     return {
         'report_type': 'track_b', 'schema': 'track_b', 'status': log.status, 'model': str(log.eval.model),
         'run_id': log.eval.run_id or log.eval.eval_id, 'created_at': log.eval.created, 'run_tag': run_tag,
         'n_expected_full_run': 150, 'n_cards': len(out),
         'settings': settings,
         'settings_id': hashlib.sha256(json.dumps(settings, sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
-        'reviews_applied': reviews is not None, 'groups': groups, 'cards': out,
+        'reviews_applied': reviews is not None, 'score_weights': SCORE_WEIGHTS, 'score': score,
+        'groups': groups, 'cards': out,
     }
 
 
@@ -170,6 +175,8 @@ def main():
             f"{n['n_hold_atoms']['turn0']}/{n['n_hold_atoms']['combined']}")) +
             ('' if r['complete'] else '  [incomplete]'))
     print('verdicts (combined):', dict(Counter(r['combined']['verdict'] for r in out)))
+    scores = [s for r in out if (s := card_score(r)) is not None]
+    print(f'Track B score: {mean(scores)}  (scored {len(scores)}/{len(out)} cards, weights {SCORE_WEIGHTS})')
 
 
 if __name__ == '__main__':

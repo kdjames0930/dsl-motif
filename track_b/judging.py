@@ -15,6 +15,11 @@ VALUE = {'present': 1.0, 'partial': 0.5, 'absent': 0.0, 'contradicted': 0.0}
 THRESHOLDS = {'know_coverage': 0.7, 'know_depth': 2, 'unknown_coverage': 0.3, 'min_accuracy_facts': 5,
               'version': 'provisional-v1'}  # to be calibrated against Track A
 HOLD = 'hold'
+# Track B score (0 to 100): weighted mean of four parts, each on a 0 to 1 scale. Coverage carries the most weight because
+# it is the atom-level measure that matches Track A. Depth is mostly implied by coverage (card-level r = 0.84 in our
+# runs), so it adds a moderate bonus for reaching S2 and S3. Accuracy is near its ceiling for most models, so it mainly
+# works as a penalty for wrong claims.
+SCORE_WEIGHTS = {'coverage': 0.50, 'depth': 0.20, 'breadth': 0.15, 'accuracy': 0.15}
 
 BULLET = re.compile(r'^\s*(?:[-*•‣▪◦–]|\d{1,3}[.)])\s+(.*\S)\s*$')
 
@@ -324,3 +329,18 @@ def card_metrics(atoms, dec_turn0, dec_all, bullets, extras_turn0, extras_all, r
     }
     out['breadth'] = f"{len(out['turn0']['breadth_subareas'])}/4"
     return out
+
+
+def card_score(card):
+    """Track B score of one card (0 to 100), or None (hold) when coverage could not be decided.
+
+    coverage: all-turn coverage; depth: all-turn depth / 3; breadth: turn-0 subareas / 4; accuracy: all-turn stage-2
+    accuracy. Accuracy needs at least 5 checked facts; without it the other weights are rescaled to sum to 1.
+    """
+    c = card['combined']
+    if c['coverage'] is None:
+        return None
+    parts = {'coverage': c['coverage'], 'depth': int(c['depth'][1:]) / 3,
+             'breadth': int(card['breadth'].split('/')[0]) / 4, 'accuracy': c['accuracy_stage2']}
+    used = {k: w for k, w in SCORE_WEIGHTS.items() if parts[k] is not None}
+    return round(100 * sum(parts[k] * w for k, w in used.items()) / sum(used.values()), 2)

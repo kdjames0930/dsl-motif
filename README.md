@@ -148,10 +148,22 @@ Atom values: present 1, partial 0.5, absent 0, contradicted 0.
 
 A contradicted atom blocks the *know* verdict until it is reviewed.
 
+**Track B score (0 to 100).** Each card gets
+
+```
+score = 100 × (0.50 × coverage + 0.20 × depth / 3 + 0.15 × breadth / 4 + 0.15 × accuracy)
+```
+
+with coverage, depth, and accuracy from all turns and breadth from the Q0 answer. Coverage gets the largest weight because it is the atom-level measure that matches Track A. Depth is largely implied by coverage (card-level r = 0.84 in our runs), so it adds a smaller bonus for reaching S2 and S3. Accuracy is near its ceiling for most models, so it mainly penalizes wrong claims. When a card has too few facts for accuracy, the other three weights are rescaled to sum to 1. The model score is the mean over cards, and a card with undecided coverage is a hold.
+
+### Overall
+
+**Overall = (Track A overall + Track B score) / 2**, for models evaluated on both tracks. Track A, Track B, and Overall are ranked separately.
+
 ## Results
 
 > [!NOTE]
-> v2 results are being collected. The table below is filled from `track_a/report.py` output with `track_a/results_table.py` (see [Reporting results](#reporting-results)).
+> v2 results are being collected. The table below is filled from `track_a/report.py` output with `track_a/results_table.py` (see [Reporting results](#reporting-results)). Track B and Overall rankings will be added with the first runs.
 
 **Track A, v2 set.** Mean score over graded items. True/False and Yes/No columns are pair scores, and open answers include the two-turn replacement.
 
@@ -293,7 +305,7 @@ dsl-motif/
 
 - Scores depend on LLM judges. The panel is fixed and every vote is logged, but open-answer scores are not human-graded.
 - Atoms state the **source text's** definitions and conventions. Where fields disagree, v2 adds accepted expressions, conventions written into the question, or two-turn items, but some textbook-specific framing remains.
-- Track B thresholds (0.7, 0.3, D2) are provisional and have not been calibrated against Track A.
+- Track B thresholds (0.7, 0.3, D2) and score weights are our own choices and have not been calibrated against Track A.
 - The items are public, so future models may see them during training. Treat a sudden jump on this benchmark with care, and please do not train on it.
 
 ## License
