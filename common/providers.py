@@ -7,14 +7,22 @@
 Flags follow the CLI backend used for atom generation. API keys are removed from the child environment so
 the CLI uses its own subscription login. Temperature and max tokens cannot be set through the CLIs; codex does not
 report the responding model, so only the requested model is recorded for it.
+
+A CLI call takes one user message, so a follow-up turn resumes the CLI session of the turn before it. The solver wraps
+a turn that has a follow-up in `keep_session`. Only those sessions are saved, in the CLI's own history folder
+(~/.claude/projects, ~/.codex/sessions); other calls leave none. agycli cannot resume and rejects follow-up turns.
 """
 import asyncio
+import contextlib
+import contextvars
 import json
 import os
 import re
 import shutil
 import tempfile
+import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 from inspect_ai.model import ModelAPI, ModelOutput, ModelUsage, modelapi
 
@@ -28,10 +36,57 @@ TIMEOUT = 900
 NEUTRAL_SYSTEM = 'You are a helpful assistant.'
 
 
+_KEEP = contextvars.ContextVar('motif_keep_session', default=False)
+
+
+@contextlib.contextmanager
+def keep_session(keep=True):
+    """CLI calls inside this block save their session, so that the next turn can resume it."""
+    token = _KEEP.set(keep)
+    try:
+        yield
+    finally:
+        _KEEP.reset(token)
+
+
 def _split(messages):
+    """(system, history, user): history is every turn up to the last answer as [role, text], user is the new message."""
     system = '\n\n'.join(m.text for m in messages if m.role == 'system')
-    user = '\n\n'.join(m.text for m in messages if m.role != 'system')
-    return system, user
+    chat = [[m.role, m.text] for m in messages if m.role != 'system']
+    start = max((i for i, (role, _) in enumerate(chat, 1) if role == 'assistant'), default=0)
+    return system, chat[:start], '\n\n'.join(text for _, text in chat[start:])
+
+
+class _Sessions:
+    """Saved CLI sessions of one model, looked up by the conversation so far."""
+
+    def __init__(self):
+        self._saved = {}
+
+    @contextlib.contextmanager
+    def turn(self, system, history, user):
+        """One CLI call. Yields its work folder and the session ID to resume (None on a first turn); the caller sets
+        `session` and `answer`. A resumed turn runs in the folder of its first turn, where the CLI looks the session up."""
+        t = SimpleNamespace(folder=None, session=None, answer='')
+        if history:
+            saved = self._saved.get(json.dumps([system, history]))
+            if not saved:
+                raise RuntimeError('no saved CLI session for this conversation; ask it again from the first turn')
+            t.folder, t.session = saved.pop()
+        else:
+            t.folder = tempfile.TemporaryDirectory(prefix='motif_cli_')
+        keep = False
+        try:
+            yield t
+            if _KEEP.get():
+                if not t.session:
+                    raise RuntimeError('the CLI reported no session ID, so the follow-up turn cannot be asked')
+                key = json.dumps([system, history + [['user', user], ['assistant', t.answer]]])
+                self._saved.setdefault(key, []).append((t.folder, t.session))
+                keep = True
+        finally:
+            if not keep:
+                t.folder.cleanup()
 
 
 def _exe(name):
@@ -61,27 +116,37 @@ async def _run(args, stdin, cwd):
 class ClaudeCLI(ModelAPI):
     def __init__(self, model_name, base_url=None, api_key=None, config=None, **kwargs):
         super().__init__(model_name=model_name, base_url=base_url, api_key=api_key, api_key_vars=[], config=config)
+        self._sessions = _Sessions()
 
     def max_connections(self):
         return 6
 
     async def generate(self, input, tools, tool_choice, config):
-        system, user = _split(input)
-        with tempfile.TemporaryDirectory(prefix='motif_claudecli_') as d:
+        system, history, user = _split(input)
+        with self._sessions.turn(system, history, user) as turn:
+            d = turn.folder.name
+            if turn.session:
+                session_args = ['--resume', turn.session]
+            elif _KEEP.get():
+                turn.session = str(uuid.uuid4())
+                session_args = ['--session-id', turn.session]
+            else:
+                session_args = ['--no-session-persistence']
             sysfile = Path(d) / 'system.md'
             sysfile.write_text(system.strip() or NEUTRAL_SYSTEM, encoding='utf-8')
             raw = await _run(['claude', '-p', '--safe-mode', '--model', self.model_name, '--system-prompt-file',
                               str(sysfile), '--tools', '', '--disallowedTools', 'mcp__*', '--setting-sources', '',
-                              '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence',
+                              '--strict-mcp-config', '--disable-slash-commands', *session_args,
                               '--output-format', 'json'], user, d)
-        env = json.loads(raw)
-        if env.get('is_error') or env.get('stop_reason') not in (None, 'end_turn', 'max_tokens'):
-            raise RuntimeError(f"claude CLI error: {str(env.get('result'))[:300]} stop={env.get('stop_reason')}")
-        used = list(env.get('modelUsage') or {})
-        if not used or any(not m.startswith(self.model_name) for m in used):
-            raise RuntimeError(f'claude CLI answered with {used}, not {self.model_name}')
+            env = json.loads(raw)
+            if env.get('is_error') or env.get('stop_reason') not in (None, 'end_turn', 'max_tokens'):
+                raise RuntimeError(f"claude CLI error: {str(env.get('result'))[:300]} stop={env.get('stop_reason')}")
+            used = list(env.get('modelUsage') or {})
+            if not used or any(not m.startswith(self.model_name) for m in used):
+                raise RuntimeError(f'claude CLI answered with {used}, not {self.model_name}')
+            turn.answer = env.get('result') or ''
         u = env.get('usage') or {}
-        out = ModelOutput.from_content(self.model_name, env.get('result') or '',
+        out = ModelOutput.from_content(self.model_name, turn.answer,
                                        stop_reason='max_tokens' if env.get('stop_reason') == 'max_tokens' else 'stop')
         out.usage = ModelUsage(input_tokens=u.get('input_tokens', 0), output_tokens=u.get('output_tokens', 0),
                                total_tokens=u.get('input_tokens', 0) + u.get('output_tokens', 0),
@@ -96,14 +161,17 @@ class CodexCLI(ModelAPI):
 
     def __init__(self, model_name, base_url=None, api_key=None, config=None, **kwargs):
         super().__init__(model_name=model_name, base_url=base_url, api_key=api_key, api_key_vars=[], config=config)
+        self._sessions = _Sessions()
 
     def max_connections(self):
         return 6
 
     async def generate(self, input, tools, tool_choice, config):
-        system, user = _split(input)
-        with tempfile.TemporaryDirectory(prefix='motif_codexcli_') as d:
+        system, history, user = _split(input)
+        with self._sessions.turn(system, history, user) as turn:
+            d = turn.folder.name
             sysfile, last = Path(d) / 'system.md', Path(d) / 'last.txt'
+            last.unlink(missing_ok=True)      # a resumed turn must not read the previous answer
             sysfile.write_text(system.strip() or NEUTRAL_SYSTEM, encoding='utf-8')  # codex rejects a blank file
             # Track A judges only: their prompts ask for KEYPOINTS. Track B prompts also have "units" but another shape.
             unit = re.search(r'"units":\s*\{"([0-9a-f-]{36})":', system) if 'KEYPOINTS' in system else None
@@ -131,19 +199,22 @@ class CodexCLI(ModelAPI):
                 schema_file = Path(d) / 'result.schema.json'
                 schema_file.write_text(json.dumps(schema), encoding='utf-8')
                 schema_args = ['--output-schema', str(schema_file)]
-            raw = await _run(['codex', 'exec', '--ignore-user-config', '--ephemeral', '--skip-git-repo-check',
+            resume_args = ['resume', turn.session] if turn.session else []
+            save_args = [] if turn.session or _KEEP.get() else ['--ephemeral']
+            raw = await _run(['codex', 'exec', '--ignore-user-config', *save_args, '--skip-git-repo-check',
                               '--sandbox', 'read-only', '--json', '-m', self.model_name, '-C', d,
                               '-c', 'model_instructions_file=' + json.dumps(str(sysfile)),
                               '-c', 'project_doc_max_bytes=0', '-c', 'web_search="disabled"',
                               '-c', 'features.shell_tool=false', '-c', 'features.view_image=false',
                               '-c', 'skills.bundled.enabled=false', '-c', 'skills.include_instructions=false',
-                              *schema_args, '-o', str(last), '-'], user, d)
-            text = last.read_text(encoding='utf-8') if last.exists() else ''
-        events = [json.loads(l) for l in raw.splitlines() if l.strip()]
-        if any((e.get('item') or {}).get('type') not in (None, *self.SAFE) for e in events):
-            raise RuntimeError('codex CLI used a tool; response rejected')
-        if any(e.get('type') in ('error', 'turn.failed') for e in events):
-            raise RuntimeError(f"codex CLI failed: {json.dumps([e for e in events if e.get('type') in ('error', 'turn.failed')])[:300]}")
+                              *schema_args, '-o', str(last), *resume_args, '-'], user, d)
+            text = turn.answer = last.read_text(encoding='utf-8') if last.exists() else ''
+            events = [json.loads(l) for l in raw.splitlines() if l.strip()]
+            if any((e.get('item') or {}).get('type') not in (None, *self.SAFE) for e in events):
+                raise RuntimeError('codex CLI used a tool; response rejected')
+            if any(e.get('type') in ('error', 'turn.failed') for e in events):
+                raise RuntimeError(f"codex CLI failed: {json.dumps([e for e in events if e.get('type') in ('error', 'turn.failed')])[:300]}")
+            turn.session = turn.session or next((e.get('thread_id') for e in events if e.get('type') == 'thread.started'), None)
         u = next((e.get('usage') for e in reversed(events) if e.get('type') == 'turn.completed'), None) or {}
         out = ModelOutput.from_content(self.model_name, text)
         out.usage = ModelUsage(input_tokens=u.get('input_tokens', 0), output_tokens=u.get('output_tokens', 0),
@@ -186,7 +257,9 @@ class AgyCLI(ModelAPI):
         return found
 
     async def generate(self, input, tools, tool_choice, config):
-        system, user = _split(input)
+        system, history, user = _split(input)
+        if history:
+            raise RuntimeError('agycli cannot continue a conversation; run two-turn items through an API provider')
         message = (system.strip() + '\n\n' + user) if system.strip() else user
         stdin = json.dumps({'event': 'user', 'message': {'content': message}}, ensure_ascii=False) + '\n'
         with tempfile.TemporaryDirectory(prefix='motif_agycli_') as d:

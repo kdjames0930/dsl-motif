@@ -5,7 +5,7 @@
 """
 import json, subprocess, sys, tempfile
 from pathlib import Path
-ROOT = Path(__file__).resolve().parent.parent; H = ROOT / 'track_a'; sys.path.insert(0, str(H))
+ROOT = Path(__file__).resolve().parent.parent; H = ROOT / 'track_a'; sys.path[:0] = [str(H), str(ROOT / 'common')]
 from scoring import judge_evidence, noticed, normalize, pair_score, quote_ok, score_interpretations
 
 # quotes
@@ -51,6 +51,41 @@ R = summarize([('a', M('item', 'OPEN'), 1.0, {'decision': 'correct'}, ''), ('a.2
                ('b.2turn', M('two_turn', 'OPEN', item_id='b'), 0.0, {'decision': 'incorrect', 'turn1': {}, 'turn2': {}}, '')])
 assert {u['id']: u['score'] for u in R['units']} == {'a': .5, 'b': 1.0} and R['two_turn']['in_main'] == 1 and R['two_turn']['score'] == .25, R
 print('scoring rules: ok')
+
+# a two-turn item reaches a CLI model as one conversation: the second call resumes the first one's session and carries only the new question
+import asyncio, os
+import providers
+from inspect_ai.model import ChatMessageAssistant, ChatMessageSystem, ChatMessageUser
+SENT = []
+
+
+async def fake_run(args, stdin, cwd):
+    SENT.append((args, stdin, cwd)); assert os.path.isdir(cwd)
+    if args[0] == 'claude': return json.dumps({'result': f'answer {len(SENT)}', 'stop_reason': 'end_turn', 'modelUsage': {'m': {}}})
+    Path(args[args.index('-o') + 1]).write_text(f'answer {len(SENT)}', encoding='utf-8')
+    return json.dumps({'type': 'thread.started', 'thread_id': 'thread-1'})
+
+
+async def two_turns(api):
+    chat = [ChatMessageSystem(content='sys'), ChatMessageUser(content='Q1')]
+    with providers.keep_session(): first = (await api.generate(chat, [], 'none', None)).completion
+    chat += [ChatMessageAssistant(content=first), ChatMessageUser(content='Q2')]
+    second = (await api.generate(chat, [], 'none', None)).completion
+    try: await api.generate(chat, [], 'none', None)            # that session is used up: an error, never a flattened prompt
+    except RuntimeError as error: assert 'first turn' in str(error)
+    else: raise AssertionError('a conversation without a saved session was sent')
+    await api.generate(chat[:2], [], 'none', None)             # a single question saves no session
+    return first, second
+
+_run, providers._run = providers._run, fake_run
+for cls in (providers.ClaudeCLI, providers.CodexCLI):
+    SENT.clear(); assert asyncio.run(two_turns(cls('m'))) == ('answer 1', 'answer 2')
+    (a1, in1, d1), (a2, in2, d2), (a3, in3, d3) = SENT
+    assert (in1, in2, in3) == ('Q1', 'Q2', 'Q1') and d1 == d2 != d3 and not os.path.exists(d1) and not os.path.exists(d3), SENT
+    if cls is providers.ClaudeCLI: assert a1[a1.index('--session-id') + 1] == a2[a2.index('--resume') + 1] and '--no-session-persistence' in a3 and '--no-session-persistence' not in a1 + a2
+    else: assert a2[-3:] == ['resume', 'thread-1', '-'] and 'resume' not in a1 + a3 and '--ephemeral' in a3 and '--ephemeral' not in a1 + a2
+providers._run = _run
+print('CLI two-turn sessions: ok')
 
 
 if '--e2e' in sys.argv:       # eval -> rejudge failed judge calls -> report, on the real set file with a fake model

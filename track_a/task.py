@@ -97,11 +97,13 @@ async def grade_open(judges, uid, question, atom, key_points, accept, interpreta
 def turns():
     """Ask the turns in order. The follow-up continues the same conversation, after the first answer."""
     async def solve(state, generate):
-        state = await generate(state)
-        answers = [state.output.completion or '']
-        for q in state.metadata.get('next_turns', []):
-            state.messages.append(ChatMessageUser(content=q))
-            state = await generate(state)
+        follow_ups = state.metadata.get('next_turns', [])
+        answers = []
+        for i in range(len(follow_ups) + 1):
+            if i:
+                state.messages.append(ChatMessageUser(content=follow_ups[i - 1]))
+            with providers.keep_session(i < len(follow_ups)):      # CLI models resume this session for the next turn
+                state = await generate(state)
             answers.append(state.output.completion or '')
         state.metadata['answers'] = answers
         return state

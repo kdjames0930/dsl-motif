@@ -7,7 +7,7 @@ Flow per card:
 4. Extra-claim judging (3 judges) on the routed bullets. Metrics per view.
 
 python common/inspect_cli.py eval track_b/task.py@track_b --model <provider/model> -T card_ids=CS-DIST-C02 \
-  -T openai_judge=<id> -T google_judge=<id> -T anthropic_judge=<id> [-T embedding_python=<python with sentence-transformers>] \
+  [-T openai_judge=<id> -T google_judge=<id> -T anthropic_judge=<id>] [-T embedding_python=<python with sentence-transformers>] \
   --log-dir logs/track_b
 """
 import asyncio
@@ -37,6 +37,7 @@ HERE = Path(__file__).resolve().parent
 PROMPTS = HERE / 'prompts'
 CARDS = HERE.parent / 'data' / 'track_b_cards.jsonl'
 ELICIT = 'elicit.md'
+JUDGES = ('codexcli/gpt-6.1-terra', 'openrouter/google/gemini-3.8-flash', 'claudecli/claude-haiku-5-5')  # as in Track A
 
 
 def elicit_questions():
@@ -276,12 +277,12 @@ def track_b_score(judge_names, dedup_name, embedding_model, embedding_python='')
 
 
 @task
-def track_b(card_ids: str | list[str] = '', cards: str = str(CARDS), openai_judge: str = '', google_judge: str = '',
-          anthropic_judge: str = '', dedup_judge: str = '', embedding_model: str = 'BAAI/bge-base-en-v1.5',
+def track_b(card_ids: str | list[str] = '', cards: str = str(CARDS), openai_judge: str = JUDGES[0],
+          google_judge: str = JUDGES[1], anthropic_judge: str = JUDGES[2], dedup_judge: str = '', embedding_model: str = 'BAAI/bge-base-en-v1.5',
           embedding_python: str = ''):
     judge_names = (openai_judge, google_judge, anthropic_judge)
-    if not all(judge_names):
-        raise ValueError('Set -T openai_judge=, -T google_judge=, -T anthropic_judge=')
+    if len(set(judge_names)) != 3 or not all(judge_names):
+        raise ValueError('Set three distinct judge model codes.')
     # Inspect passes a comma-separated -T value as a list, a single value as a string.
     wanted = [c.strip() for c in (card_ids if isinstance(card_ids, list) else str(card_ids).split(',')) if c.strip()]
     cards_bytes = Path(cards).read_bytes()

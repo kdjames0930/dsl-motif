@@ -17,6 +17,7 @@
 
 ## News
 
+- **2026-12-24: v2 set updated.** The options of 81 multiple-choice items were reordered so that the correct letters are balanced (A 21, B 20, C 21, D 21; before: 8, 32, 17, 26). Download the data again before you run Track A.
 - **2026-12-22: v2 released.** 900 reviewed items, 276 of them revised after a repeat evaluation of four models. True/False and Yes/No items are now scored as opposite-label pairs, and 22 ambiguous open questions get a two-turn follow-up. Track B uses the same revised atoms. See [what changed](https://huggingface.co/datasets/jae9393/dsl-motif#what-changed-in-v2-2026-12-22).
 - **2026-12-04: v1 released.** 1,132 questions, six sampled per concept per run. Still available at dataset revision [`f701526`](https://huggingface.co/datasets/jae9393/dsl-motif/tree/f7015267cc23e69680a5a95dc1b4f2196cbeeb7f).
 
@@ -82,17 +83,22 @@ To keep benchmark items off this page, the grid uses a concept that is **not** i
 
 | Scope | M1: Open answer | M2: True/False or multiple choice | M3: Scenario-based Yes/No |
 | --- | --- | --- | --- |
-| **S1: Definition** | What is binary search, and what must hold for its input?<br>*Key points:* (1) it finds a target by comparing it with the middle element and keeping only the half that can contain it; (2) the input must be sorted. | True or False? "Binary search compares the target with the middle element of the interval that can still contain it."<br>→ **True** *(twin: "…with the first element…" → False)* | A routine on a sorted array compares the target with the middle element, then keeps searching **both** halves until it finds a match. Is this binary search?<br>→ **No** |
+| **S1: Definition** | What is binary search, and what must hold for its input?<br>*Key points:* (1) it finds a target by comparing it with the middle element and keeping only the half that can contain it; (2) the input must be sorted. | True or False? "Binary search compares the target with the middle element of the interval that can still contain it."<br>→ **True** *(twin: "Binary search does not compare the target with the middle element…" → False)* | A routine on a sorted array compares the target with the middle element, then keeps searching **both** halves until it finds a match. Is this binary search?<br>→ **No** |
 | **S2: Mechanism** | In an ascending array the target is smaller than the middle element `a[mid]`. How does binary search update the interval `[lo, hi]`?<br>*Key point:* `hi` becomes `mid - 1` and `lo` stays. *Accepted:* "keep only the elements left of the middle". | The target is larger than the middle element. Which part does binary search keep?<br>A) The left half, middle included<br>B) The right half, middle excluded<br>C) Both halves<br>D) The right half, middle included<br>→ **B** | A service searches the sorted IDs 12, 19, 34, 48, 72 for 48. After comparing 48 with 34, can it discard 12, 19, and 34?<br>→ **Yes** |
 | **S3: Conditions** | Why does binary search lose its advantage on a singly linked list?<br>*Key points:* (1) reaching the middle element takes linear time without random access; (2) so the search is no faster than a linear scan. | True or False? "When the array has duplicates, a binary search that stops at the first match always returns the leftmost occurrence."<br>→ **False** | A library catalog is sorted by shelf location, not by title. Can ordinary binary search over this list reliably find a book by its title?<br>→ **No** |
 
 ### Opposite-label twins
 
-A True/False or Yes/No item can be answered right by guessing half the time, and in our v1 runs some models clearly leaned toward "True" or "Yes". In v2 every such item has a **twin** built from the same atom, with one element changed so that the correct label flips. The two statements are asked in **separate requests**, and the pair counts as **one item** that scores 1 only if both are right in the same run. Guessing then succeeds 25% of the time instead of 50%.
+A True/False or Yes/No item can be answered right by guessing half the time, and in our v1 runs some models clearly leaned toward "True" or "Yes". In v2 every such item has a **twin** built from the same atom, with the opposite correct label:
+
+- **True/False.** The twin states the opposite of the original statement, nearly always by negating it.
+- **Yes/No.** The twin keeps the scenario word for word and reverses only the question ("Is it defined?" becomes "Is it undefined?").
+
+The two are asked in **separate requests**, and the pair counts as **one item** that scores 1 only if both are right in the same run. A model that always gives the same label scores 0, and two independent guesses succeed 25% of the time instead of 50%. Because the twin is a negation, a model that guesses but stays consistent across the two still succeeds half the time.
 
 > **Original.** True or false. Binary search requires the array to be sorted. → *True*
 >
-> **Twin.** True or false. Binary search works on any array, sorted or not. → *False*
+> **Twin.** True or false. Binary search does not require the array to be sorted. → *False*
 
 ### Two-turn follow-ups for ambiguous questions
 
@@ -185,6 +191,7 @@ cd dsl-motif
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -I tests/test_track_a.py     # scoring rule tests, no model calls
+python -I tests/test_track_b.py     # Track B re-judging test, no model calls
 ```
 
 ### 2. Get the data
@@ -207,7 +214,7 @@ Judges are passed as Inspect model IDs. Keep the same three judges for every mod
 | `google/<model>` or a bare OpenRouter ID | OpenRouter chat completions | `OPENROUTER_API_KEY` |
 | `codexcli/<model>`, `claudecli/<model>` | Local Codex or Claude Code CLI login ([`common/providers.py`](common/providers.py)) | the CLI's own login |
 
-The defaults in `track_a/task.py` are the panel used for the results above: `codexcli/gpt-6.1-terra`, `google/gemini-3.8-flash`, `claudecli/claude-haiku-5-5`.
+Both tasks default to the panel we use for our own results: `codexcli/gpt-6.1-terra`, `google/gemini-3.8-flash` (`openrouter/google/gemini-3.8-flash` in Track B), `claudecli/claude-haiku-5-5`.
 
 ### 4. Run Track A
 
@@ -229,7 +236,7 @@ python common/inspect_cli.py eval track_a/task.py@track_a --model openai/YOUR_MO
   --log-dir logs
 ```
 
-Add `-T closed_only=true --limit 20` for a quick connection check without judges.
+Add `-T closed_only=true --limit 20` for a quick connection check without judges. If you evaluate a model through `claudecli/` or `codexcli/`, the second turn resumes the CLI session of the first; `agycli/` cannot do this and stops with an error.
 
 ```bash
 python track_a/rejudge.py logs/MAIN.eval logs/MAIN.fixed.eval     # retry failed judge calls only
@@ -259,7 +266,7 @@ python common/inspect_cli.py eval track_b/task.py@track_b --model openai/YOUR_MO
 python track_b/report.py logs/track_b/RUN.eval --json > track_b_report.json
 ```
 
-Use `-T card_ids=CARD_ID` to try one card first. `track_b/rejudge.py IN.eval OUT.eval --pending-only` re-judges only incomplete cards and reuses every successful judge call.
+Use `-T card_ids=CARD_ID` to try one card first. `track_b/rejudge.py IN.eval OUT.eval --pending-only` re-judges only incomplete cards with the judges of that log and reuses every successful judge call. To compare an older log with new runs, move it to the same panel first, for example with `--pending-only --google-judge openrouter/google/gemini-3.8-flash`.
 
 > [!IMPORTANT]
 > Inspect logs contain the questions, reference answers, and model responses. Please do not post them where web crawlers can pick them up, and keep API keys out of logs and source control.
@@ -288,7 +295,9 @@ dsl-motif/
 ├── common/
 │   ├── providers.py          claudecli/, codexcli/, agycli/ Inspect providers (subscription CLIs)
 │   └── inspect_cli.py        `inspect` entry point with those providers
-├── tests/test_track_a.py     scoring rule tests and a fake-model end-to-end run
+├── tests/
+│   ├── test_track_a.py       scoring rule and CLI session tests, and a fake-model end-to-end run
+│   └── test_track_b.py       re-judging test with fake judges
 ├── assets/overview.svg
 └── LICENSE                   MIT
 ```
