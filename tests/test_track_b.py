@@ -45,7 +45,7 @@ class Fake(ModelAPI):
 
 def rejudged(src, dst, *options):
     CALLS.clear()
-    sys.argv = ['rejudge.py', str(src), str(dst), *options]
+    sys.argv = ['rejudge.py', str(src), str(dst), '--cards', str(dst.parent / 'cards.jsonl'), *options]
     rejudge.main()
     log = read_eval_log(str(dst), resolve_attachments=True)
     metas = [s.scores['track_b_score'].metadata for s in log.samples]
@@ -81,4 +81,17 @@ with tempfile.TemporaryDirectory() as t:
     assert calls == {'gemini-new': 8}, calls
     # nothing left to do
     assert rejudged(t / 'moved.eval', t / 'again.eval', '--pending-only')[0] == {}
+    # an old log: score under its former name, evaluated model on a provider that is not set up, one atom rewritten since
+    log = read_eval_log(str(t / 'moved.eval'), resolve_attachments=True)
+    log.eval.model = 'openai-api/gone/model'
+    for s in log.samples:
+        s.scores = {'plan1_score': s.scores['track_b_score']}
+    write_eval_log(log, str(t / 'old.eval'))
+    new = card('C1', 'Card one')
+    new['atoms'][0]['statement'] = 'Alpha, rewritten.'
+    (t / 'cards.jsonl').write_text('\n'.join(map(json.dumps, (new, card('C2', 'Card two')))))
+    calls, _, votes = rejudged(t / 'old.eval', t / 'updated.eval', '--pending-only')
+    assert calls == {'gpt': 3, 'gemini-new': 3, 'claude': 3}, calls      # C1 only: labels and two views; extra claims reused
+    atoms = {s.id: s.metadata['atoms'][0]['statement'] for s in read_eval_log(str(t / 'updated.eval')).samples}
+    assert atoms == {'C1': 'Alpha, rewritten.', 'C2': 'Alpha.'}
 print('Track B re-judging: ok')
