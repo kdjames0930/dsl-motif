@@ -17,7 +17,6 @@
 
 ## News
 
-- **2026-12-24: v2 set updated.** The options of 81 multiple-choice items were reordered so that the correct letters are balanced (A 21, B 20, C 21, D 21; before: 8, 32, 17, 26). Download the data again before you run Track A.
 - **2026-12-22: v2 released.** 900 reviewed items, 276 of them revised after a repeat evaluation of four models. True/False and Yes/No items are now scored as opposite-label pairs, and 22 ambiguous open questions get a two-turn follow-up. Track B uses the same revised atoms. See [what changed](https://huggingface.co/datasets/jae9393/dsl-motif#what-changed-in-v2-2026-12-22).
 - **2026-12-04: v1 released.** 1,132 questions, six sampled per concept per run. Still available at dataset revision [`f701526`](https://huggingface.co/datasets/jae9393/dsl-motif/tree/f7015267cc23e69680a5a95dc1b4f2196cbeeb7f).
 
