@@ -175,7 +175,8 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 <!-- RESULTS:START -->
 | Evaluated model | Runs | Overall | Run SD | Open | TF pairs | YN pairs | MCQ | Coverage |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| *coming soon* | | | | | | | | |
+| Claude Sonnet 5.5 | 1 | **94.5** |  | 93.4 | 92.6 | 96.0 | 97.5 | 99.2 |
+| Claude Haiku 5.5 | 1 | 85.3 |  | 87.3 | 79.3 | 85.0 | 95.1 | 99.4 |
 <!-- RESULTS:END -->
 
 ## Quickstart
