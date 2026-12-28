@@ -176,7 +176,10 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | Evaluated model | Runs | Overall | Run SD | Open | TF pairs | YN pairs | MCQ | Coverage |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Claude Sonnet 5.5 | 1 | **94.5** |  | 93.4 | 92.6 | 96.0 | 97.5 | 99.2 |
+| DeepSeek V4.1 Flash | 1 | 90.4 |  | 88.3 | 87.6 | 93.0 | 96.4 | 99.9 |
 | Claude Haiku 5.5 | 1 | 85.3 |  | 87.3 | 79.3 | 85.0 | 95.1 | 99.4 |
+| GPT-6 Luna | 1 | 74.7 |  | 76.8 | 67.7 | 73.0 | 91.6 | 99.9 |
+| Gemini 2.5 Flash Lite | 1 | 44.6 |  | 51.3 | 28.6 | 37.7 | 88.0 | 99.8 |
 <!-- RESULTS:END -->
 
 ## Quickstart
