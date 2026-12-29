@@ -168,7 +168,7 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 ## Results
 
 > [!NOTE]
-> v2 results are being collected. The table below is filled from `track_a/report.py` output with `track_a/results_table.py` (see [Reporting results](#reporting-results)). Track B and Overall rankings will be added with the first runs.
+> v2 results are being collected, one run per model. The tables below are filled from the report files (see [Reporting results](#reporting-results)). Track B and Overall list only the models that have been run on the v2 cards so far.
 
 **Track A, v2 set.** Mean score over graded items. True/False and Yes/No columns are pair scores, and open answers include the two-turn replacement.
 
@@ -178,9 +178,28 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | Claude Sonnet 5.5 | 1 | **94.5** |  | 93.4 | 92.6 | 96.0 | 97.5 | 99.2 |
 | DeepSeek V4.1 Flash | 1 | 90.4 |  | 88.3 | 87.6 | 93.0 | 96.4 | 99.9 |
 | Claude Haiku 5.5 | 1 | 85.3 |  | 87.3 | 79.3 | 85.0 | 95.1 | 99.4 |
+| Gemma 4 31B | 1 | 75.5 |  | 71.2 | 69.1 | 79.3 | 94.0 | 100.0 |
 | GPT-6 Luna | 1 | 74.7 |  | 76.8 | 67.7 | 73.0 | 91.6 | 99.9 |
 | Gemini 2.5 Flash Lite | 1 | 44.6 |  | 51.3 | 28.6 | 37.7 | 88.0 | 99.8 |
 <!-- RESULTS:END -->
+
+**Track B, v2 cards.** Track B score (0 to 100), overall and by domain, with atom coverage and accuracy from all turns and the number of cards per verdict.
+
+<!-- RESULTS-B:START -->
+| Evaluated model | Track B score | CS | Math | Medicine | Atom coverage | Accuracy | know / partial / unknown | Cards scored |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gemma 4 31B | **42.1** | 32.9 | 44.0 | 49.3 | 0.305 | 0.818 | 8 / 84 / 58 | 150/150 |
+<!-- RESULTS-B:END -->
+
+**Overall.** Mean of the Track A and Track B scores, for models run on both tracks.
+
+<!-- RESULTS-OVERALL:START -->
+| Evaluated model | Overall | Track A | Track B |
+| --- | ---: | ---: | ---: |
+| Gemma 4 31B | **58.8** | 75.5 | 42.1 |
+<!-- RESULTS-OVERALL:END -->
+
+Every model runs with its own default sampling and reasoning settings. Open-weight models are served with vLLM on four RTX A5000 GPUs. Gemma 4 31B answers without a thinking phase by default.
 
 ## Quickstart
 
@@ -256,6 +275,8 @@ Write one `track_a/report.py` JSON per run, then build the results table. Runs o
 python track_a/results_table.py reports/*.json                    # print the Markdown table
 python track_a/results_table.py reports/*.json --readme README.md  # replace the table in this README
 ```
+
+`track_b/results_table.py TRACK_B.json --track-a TRACK_A.json` builds the Track B and Overall tables in the same way.
 
 When you report results, include the evaluated model ID, the three judge IDs, the dataset revision, and the coverage column.
 
