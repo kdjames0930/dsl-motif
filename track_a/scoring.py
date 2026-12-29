@@ -1,6 +1,6 @@
 """Track A scoring rules.
 
-- Labels (TF, YN, MCQ): one label is parsed from the answer; anything unclear is a hold.
+- Labels (TF, YN, MCQ): one label is parsed from the answer; anything unclear is a hold. An empty answer is incorrect.
 - Open answers: each judge labels every key point present, absent, or contradicted with a verbatim quote.
   Quotes are compared ignoring whitespace, LaTeX, and Markdown markup; paraphrased or elided quotes and quotes
   over 60 words are rejected. The judge prompt asks for at most 30 words; up to 60 are accepted so that a correct
@@ -28,11 +28,21 @@ def parse_label(fmt, text):
             return la if lead.group(1).lower() == a else lb
         ha, hb = re.search(rf"\b{a}\b", t, re.I), re.search(rf"\b{b}\b", t, re.I)
         return None if bool(ha) == bool(hb) else (la if ha else lb)
+    alone = re.match(r"\(?([A-D])[).:]?[ \t]*(?:\n|$)", t)      # the letter alone on the first line is the answer
+    if alone: return alone.group(1)
     found = set(re.findall(r"\b(?:answer|option|choice)\s*(?:is|:)?\s*\(?([A-D])\)?(?![A-Za-z])", t, re.I))
     m = re.match(r"\s*\(?([A-D])(?:\)|[.:])?(?:\s|$)", t)
     if m and (len(t) <= 3 or re.match(r"\s*(\([A-D]\)|[A-D][).:])", t)):
         found.add(m.group(1))
     return found.pop().upper() if len(found) == 1 else None
+
+
+def label_decision(fmt, text, target):
+    """Return (decision, parsed label). A model that returns no answer text, for example because its reasoning used up
+    the length limit, did not answer the item, so that is incorrect and not a hold."""
+    parsed = parse_label(fmt, text)
+    if parsed is None: return ('hold' if text.strip() else 'incorrect'), None
+    return ('correct' if parsed == target else 'incorrect'), parsed
 
 
 def majority(votes, n_kp):

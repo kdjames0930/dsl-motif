@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scoring import pair_score  # noqa: E402
+from scoring import label_decision, pair_score  # noqa: E402
 
 
 def mean(xs):
@@ -66,21 +66,27 @@ def main():
     a = ap.parse_args()
     from inspect_ai.log import read_eval_log
     pct = lambda x: 'n/a' if x is None else f'{100 * x:.1f}'
-    allr, runs = {}, defaultdict(lambda: ([], []))
+    allr, runs, blank = {}, defaultdict(lambda: ([], [])), Counter()
     for f in a.logs:      # logs of the same model (main, two-turn) are counted together so two-turn scores replace M1 items
         log = read_eval_log(str(f), resolve_attachments=True)
         if log.status != 'success': print(f'[warning] {f.name}: unfinished log ({log.status})')
         names, ss = runs[str(log.eval.model)]; names.append(f.name)
         for s in log.samples or []:
             sc = (s.scores or {}).get('motif_score')
-            ss.append((str(s.id), s.metadata, sc.value if sc else None, sc.metadata if sc else None, s.target))
+            value, sm = (sc.value, sc.metadata) if sc else (None, None)
+            if sc and not (sc.answer or '').strip(): blank[str(log.eval.model)] += 1
+            if sc and s.metadata['format'] != 'OPEN':      # read labels again, so older logs follow the current rules
+                d, label = label_decision(s.metadata['format'], sc.answer or '', s.target)
+                value, sm = {'correct': 1.0, 'incorrect': 0.0}.get(d, d), {**(sm or {}), 'decision': d, 'parsed_label': label}
+            ss.append((str(s.id), s.metadata, value, sm, s.target))
     for model, (names, ss) in runs.items():
         if len({x[0] for x in ss}) != len(ss): sys.exit(f'{model}: the same item appears in several logs. Report each run separately: {names}')
-        r = allr[' + '.join(names)] = {'model': model, **summarize(ss)}
+        r = allr[' + '.join(names)] = {'model': model, 'empty_answers': blank[model], **summarize(ss)}
         print(f"\n{' + '.join(names)}  {model}")
         for k, g in r['groups'].items():
             if g['n']: print(f"  {k:16} {pct(g['score']):>6}  (graded {g['n_scored']}/{g['n']})")
         if r['single_accuracy']: print('  single-statement accuracy', {k: pct(v) for k, v in r['single_accuracy'].items()}, '| share answered True/Yes', {k: pct(v) for k, v in r['positive_share'].items()})
+        if r['empty_answers']: print(f"  empty answers (scored as wrong) {r['empty_answers']}")
         if 'two_turn' in r: print('  two-turn', r['two_turn'])
     if a.json: a.json.write_text(json.dumps(allr, ensure_ascii=False, indent=1), encoding='utf-8')
 

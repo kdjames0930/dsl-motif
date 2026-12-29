@@ -17,6 +17,10 @@ assert __import__('scoring').judge_evidence(_r, 'u', 1, 'x\n$a = 0$\n$b^{\\rm es
 raw = json.dumps({'units': {'u': {'KEYPOINTS': {'points': [{'kp': 1, 's': 'present', 'quote': 'made up'}, {'kp': 2, 's': 'contradicted', 'quote': 'a  b'}]}}}})
 e = judge_evidence(raw, 'u', 2, 'a b'); assert e['points'][0] == {'kp': 1, 's': 'unverified', 'quote': 'made up', 'claimed': 'present'} and e['points'][1]['s'] == 'contradicted'
 # pairs
+from scoring import label_decision  # noqa: E402
+assert label_decision('YN', ' \n', 'Yes') == ('incorrect', None) and label_decision('YN', 'It depends.', 'Yes') == ('hold', None) and label_decision('TF', 'False.', 'False') == ('correct', 'False')      # no answer is wrong, an unreadable one is a hold
+assert [label_decision('MCQ', t, 'B')[0] for t in ('**B**\n\nIf w is in I, option A fails.', 'B', '(B)', 'B. text', 'The answer is B.')] == ['correct'] * 5
+assert [label_decision('MCQ', t, 'A')[0] for t in ('A graph is a set.', 'None of them.', 'Option A or option B')] == ['hold'] * 3
 assert pair_score('correct', 'correct') == ('correct', 1.0) and pair_score('correct', 'incorrect')[1] == 0 == pair_score('hold', 'incorrect')[1] and pair_score('correct', 'hold')[1] is None
 # interpretations
 T = [{'label': 'book', 'claim': '', 'status': 'keyed', 'key_points': ['a', 'b']}, {'label': 'other', 'claim': '', 'status': 'also legitimate', 'key_points': ['c', 'd']}]

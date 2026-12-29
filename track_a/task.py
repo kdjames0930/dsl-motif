@@ -19,7 +19,7 @@ for p in (HERE, HERE.parent / 'common'):
 import httpx  # noqa: E402
 import providers  # noqa: E402,F401  registers claudecli/ and codexcli/
 from judge_client import INSTRUCTIONS, JUDGE_TOKEN_FIELDS, request_judge  # noqa: E402
-from scoring import flat_points, judge_evidence, majority, noticed, parse_label, score_interpretations, two_turn_score  # noqa: E402
+from scoring import flat_points, judge_evidence, label_decision, majority, noticed, score_interpretations, two_turn_score  # noqa: E402
 from inspect_ai import Task, task  # noqa: E402
 from inspect_ai.dataset import MemoryDataset, Sample  # noqa: E402
 from inspect_ai.model import ChatMessageSystem, ChatMessageUser, get_model  # noqa: E402
@@ -117,8 +117,7 @@ def motif_score(judge_names: tuple[str, ...] = JUDGES):
         answers = m.get('answers') or [state.output.completion or '']
         prior = m.get('_motif_reusable_judges') or {}
         if m['format'] != 'OPEN':
-            parsed = parse_label(m['format'], answers[0])
-            decision = 'hold' if parsed is None else 'correct' if parsed == target.text else 'incorrect'
+            decision, parsed = label_decision(m['format'], answers[0], target.text)
             value = {'correct': 1.0, 'incorrect': 0.0}.get(decision)
             return Score(value=decision if value is None else value, answer=answers[0], metadata={'decision': decision, 'parsed_label': parsed})
         # The namespace string is fixed: it sets the unit id inside the judge prompt, so changing it changes the prompt.
