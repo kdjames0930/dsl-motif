@@ -14,7 +14,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-DOMAINS = [('CS', 'domain/cs'), ('Math', 'domain/math'), ('Medicine', 'domain/med')]
+# the four parts of the Track B score, each as a share of its maximum (judging.py: card_score)
+PARTS = {'Coverage': lambda c: c['combined']['coverage'], 'Depth': lambda c: int(c['combined']['depth'][1:]) / 3,
+         'Breadth': lambda c: int(c['breadth'].split('/')[0]) / 4, 'Accuracy': lambda c: c['combined']['accuracy_stage2']}
 
 
 def mean(xs):
@@ -39,13 +41,15 @@ def track_b(reports, names):
     for r in reports: runs[r['model']].append(r)
     rows, scores = [], {}
     for model, rs in runs.items():
-        every = [r['groups']['combined']['overall'] for r in rs]
-        verdict = [num(mean(g['verdicts'].get(v, 0) for g in every), 0) for v in ('know', 'partial', 'unknown')]
         scores[model] = mean(r['score']['overall']['score'] for r in rs)
-        cards = sum(r['score']['overall']['n_scored'] for r in rs), sum(r['score']['overall']['n'] for r in rs)
-        rows.append((scores[model], names.get(model, model), [*(num(mean(r['score'].get(k, {}).get('score') for r in rs)) for _, k in DOMAINS),
-                     num(mean(g['coverage_mean'] for g in every), 3), num(mean(g['accuracy_stage2_mean'] for g in every), 3), ' / '.join(verdict), f'{cards[0]}/{cards[1]}']))
-    return render(['Evaluated model', 'Track B score', *(d for d, _ in DOMAINS), 'Atom coverage', 'Accuracy', 'know / partial / unknown', 'Cards scored'], rows), scores
+        held = sum(r['score']['overall']['n'] - r['score']['overall']['n_scored'] for r in rs)
+        if held: print(f'{names.get(model, model)}: {held} card(s) have no score and are left out', file=sys.stderr)
+        # a card without a score is left out of the parts too, so they describe the same cards as the overall score
+        cards = [[c for c in r['cards'] if c['score'] is not None] for r in rs]
+        parts = [mean(mean(f(c) for c in cs) for cs in cards) for f in PARTS.values()]
+        verdict = [num(mean(sum(c['combined']['verdict'] == v for c in cs) for cs in cards), 0) for v in ('know', 'partial', 'unknown')]
+        rows.append((scores[model], names.get(model, model), [*(num(None if x is None else 100 * x) for x in parts), ' / '.join(verdict)]))
+    return render(['Evaluated model', 'Overall', *PARTS, 'know / partial / unknown'], rows), scores
 
 
 def overall(reports, b, names):

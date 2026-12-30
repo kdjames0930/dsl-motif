@@ -185,14 +185,14 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | Gemini 2.5 Flash Lite | 44.7 | 51.5 | 28.6 | 37.7 | 88.0 |
 <!-- RESULTS:END -->
 
-**Track B, v2 cards.** Track B score (0 to 100), overall and by domain, with atom coverage and accuracy from all turns and the number of cards per verdict.
+**Track B, v2 cards.** Overall is the [Track B score](#track-b). The four metrics behind it are also shown from 0 to 100: depth as a share of D3, breadth as a share of the four subareas. The last column counts cards per verdict.
 
 <!-- RESULTS-B:START -->
-| Evaluated model | Track B score | CS | Math | Medicine | Atom coverage | Accuracy | know / partial / unknown | Cards scored |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Muse Glimmer 1.5 30B | **55.8** | 49.5 | 52.1 | 65.7 | 0.413 | 0.945 | 17 / 95 / 38 | 150/150 |
-| Gemma 4 31B | 42.1 | 32.9 | 44.0 | 49.3 | 0.305 | 0.818 | 8 / 84 / 58 | 150/150 |
-| Nemotron 3.5 Lightning 30B A3B | 28.2 | 25.4 | 23.8 | 35.4 | 0.232 | 0.469 | 4 / 61 / 85 | 150/150 |
+| Evaluated model | Overall | Coverage | Depth | Breadth | Accuracy | know / partial / unknown |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Muse Glimmer 1.5 30B | **55.8** | 41.3 | 44.2 | 82.3 | 94.5 | 17 / 95 / 38 |
+| Gemma 4 31B | 42.1 | 30.5 | 28.9 | 62.3 | 81.8 | 8 / 84 / 58 |
+| Nemotron 3.5 Lightning 30B A3B | 28.2 | 23.2 | 18.4 | 41.2 | 46.9 | 4 / 61 / 85 |
 <!-- RESULTS-B:END -->
 
 **Overall.** Mean of the Track A and Track B scores, for models run on both tracks.
