@@ -191,7 +191,8 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 <!-- RESULTS-B:START -->
 | Evaluated model | Overall | Coverage | Depth | Breadth | Accuracy | know / partial / unknown |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Muse Glimmer 1.5 30B | **55.8** | 41.3 | 44.2 | 82.3 | 94.5 | 17 / 95 / 38 |
+| Qwen4 35B A3B (FP8) | **56.3** | 43.8 | 44.0 | 83.7 | 88.0 | 21 / 88 / 41 |
+| Muse Glimmer 1.5 30B | 55.8 | 41.3 | 44.2 | 82.3 | 94.5 | 17 / 95 / 38 |
 | Claude Haiku 5.5 | 55.6 | 42.8 | 45.3 | 73.5 | 94.2 | 16 / 102 / 32 |
 | GPT-6 Luna | 50.1 | 35.2 | 35.6 | 73.7 | 96.1 | 8 / 94 / 48 |
 | Gemma 4 31B | 42.1 | 30.5 | 28.9 | 62.3 | 81.8 | 8 / 84 / 58 |
@@ -205,12 +206,13 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | --- | ---: | ---: | ---: |
 | Muse Glimmer 1.5 30B | **71.3** | 86.9 | 55.8 |
 | Claude Haiku 5.5 | 70.4 | 85.3 | 55.6 |
+| Qwen4 35B A3B (FP8) | 69.8 | 83.2 | 56.3 |
 | GPT-6 Luna | 62.4 | 74.7 | 50.1 |
 | Gemma 4 31B | 58.8 | 75.5 | 42.1 |
 | Nemotron 3.5 Lightning 30B A3B | 52.7 | 77.1 | 28.2 |
 <!-- RESULTS-OVERALL:END -->
 
-Every model runs with its own default sampling and reasoning settings. Open-weight models are served with vLLM on four RTX A5000 GPUs. Gemma 4 31B answers without a thinking phase by default. Muse Glimmer 1.5 30B, Nemotron 3.5 Lightning 30B A3B, and Qwen4 35B A3B (FP8) think by default, with a 65,536-token limit on prompt and output. Of 1,417 main answers, 28 from Qwen4, 5 from Muse Glimmer, and none from Nemotron used up the limit; these came back empty and count as wrong. Six multiple-choice answers from Qwen4 could not be read automatically and are left out of its score.
+Every model runs with its own default sampling and reasoning settings. Open-weight models are served with vLLM on four RTX A5000 GPUs. Gemma 4 31B answers without a thinking phase by default. Muse Glimmer 1.5 30B, Nemotron 3.5 Lightning 30B A3B, and Qwen4 35B A3B (FP8) think by default, with a 65,536-token limit on prompt and output. Of 1,417 main answers, 28 from Qwen4, 5 from Muse Glimmer, and none from Nemotron used up the limit; these came back empty and count as wrong. Six multiple-choice answers from Qwen4 could not be read automatically and are left out of its Track A score. In Track B, 20 of Qwen4's 750 answers and 2 of Nemotron's were empty and add nothing to the card's score.
 
 ## Quickstart
 
