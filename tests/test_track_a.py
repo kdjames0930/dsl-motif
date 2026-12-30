@@ -10,8 +10,14 @@ from scoring import judge_evidence, noticed, normalize, pair_score, quote_ok, sc
 
 # quotes
 assert quote_ok('x = \\frac{1}{2}', 'so $x=\\frac{1}{2}$ holds') and quote_ok('a b', 'a\n b')
-assert not quote_ok('x = -1', 'x = 1') and not quote_ok('x_1', 'x1') and not quote_ok('is compact ... and closed', 'is compact, bounded and closed')
+assert not quote_ok('x = -1', 'x = 1') and not quote_ok('x_1', 'x1') and quote_ok('is compact ... and closed', 'is compact, bounded and closed')
 assert not quote_ok('', 'a') and not quote_ok('$$', 'a') and quote_ok(' '.join(['w'] * 60), ' '.join(['w'] * 70)) and not quote_ok(' '.join(['w'] * 61), ' '.join(['w'] * 70))
+_a = 'A set is closed under finite unions, contains \\(\\psi(\\bar a)\\), and a “trap” graph is built from it.'
+assert all(quote_ok(q, _a) for q in ('A set is closed ... contains', 'closed under finite [...] graph is built from it', 'A set is closed under graph is built from it', 'finite unions, contains ψ(ā), and a trap graph'))      # shortened, or the same symbols written differently
+assert not any(quote_ok(q, _a) for q in ('A set is closed ... never empty', 'A set is open under finite unions', 'closed ...', 'The family is stable under unions'))      # not in the answer, or too little of it
+_t = {'decision': 'hold', 'score': None, 'judges': [{'points': [{'kp': 1, 's': 'absent', 'quote': ''}]}, {'points': [{'kp': 1, 's': 'present', 'quote': 'A set'}]}, {'points': [{'kp': 1, 's': 'unverified', 'claimed': 'present', 'quote': 'A set is closed ... contains'}]}]}
+from scoring import recheck  # noqa: E402
+assert (recheck(_t, _a)['decision'], recheck(_t, _a)['score']) == ('correct', 1.0) and recheck(_t, 'Something else.') is _t and _t['judges'][2]['points'][0]['s'] == 'unverified'
 _r = json.dumps({'units': {'u': {'KEYPOINTS': {'points': [{'kp': 1, 's': 'present', 'quote': '$a = 0$\n$b^{\rm ess} = 0$'}], 'why': ''}}}})      # quote with a line break and \rm
 assert __import__('scoring').judge_evidence(_r, 'u', 1, 'x\n$a = 0$\n$b^{\\rm ess} = 0$')['points'][0]['s'] == 'present'
 raw = json.dumps({'units': {'u': {'KEYPOINTS': {'points': [{'kp': 1, 's': 'present', 'quote': 'made up'}, {'kp': 2, 's': 'contradicted', 'quote': 'a  b'}]}}}})
@@ -20,7 +26,7 @@ e = judge_evidence(raw, 'u', 2, 'a b'); assert e['points'][0] == {'kp': 1, 's': 
 from scoring import label_decision  # noqa: E402
 assert label_decision('YN', ' \n', 'Yes') == ('incorrect', None) and label_decision('YN', 'It depends.', 'Yes') == ('hold', None) and label_decision('TF', 'False.', 'False') == ('correct', 'False')      # no answer is wrong, an unreadable one is a hold
 assert [label_decision('MCQ', t, 'B')[0] for t in ('**B**\n\nIf w is in I, option A fails.', 'B', '(B)', 'B. text', 'The answer is B.')] == ['correct'] * 5
-assert [label_decision('MCQ', t, 'A')[0] for t in ('A graph is a set.', 'None of them.', 'Option A or option B')] == ['hold'] * 3
+assert [label_decision('MCQ', t, 'A')[0] for t in ('A graph is a set.', 'None of them.', 'Option A or option B')] == ['hold', 'incorrect', 'hold']
 assert pair_score('correct', 'correct') == ('correct', 1.0) and pair_score('correct', 'incorrect')[1] == 0 == pair_score('hold', 'incorrect')[1] and pair_score('correct', 'hold')[1] is None
 # interpretations
 T = [{'label': 'book', 'claim': '', 'status': 'keyed', 'key_points': ['a', 'b']}, {'label': 'other', 'claim': '', 'status': 'also legitimate', 'key_points': ['c', 'd']}]

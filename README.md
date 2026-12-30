@@ -124,9 +124,9 @@ The evaluated model sees only the concept name and a one-line field description,
 
 | Format | Rule |
 | --- | --- |
-| **MCQ** | One letter is parsed and compared exactly. An unreadable answer is a hold, and an empty answer is wrong. |
+| **MCQ** | One letter is parsed and compared exactly. An unreadable answer is a hold. An empty answer, or one that names no option (for example "None of them"), is wrong. |
 | **True/False, Yes/No** | The original and its twin must both be correct in the same run: 1, otherwise 0. If one side is unreadable and the other is right, the pair is a hold. An empty answer is wrong, for example when a model's reasoning uses up the length limit. |
-| **Open (M1)** | Each of the three judges labels every key point present, absent, or contradicted. Present and contradicted labels need a verbatim quote from the answer, and a quote that is not in the answer voids that label. Each key point takes the majority of the three judges. |
+| **Open (M1)** | Each of the three judges labels every key point present, absent, or contradicted. Present and contradicted labels need a quote from the answer. A shortened quote counts when every piece of it is in the answer. A quote that is not in the answer voids that label. Each key point takes the majority of the three judges. |
 | **Two-turn** | 0.5 × first-answer score + 0.5 × second-answer score. The two-turn score replaces that item's main score. |
 
 Rules for open answers:
@@ -175,14 +175,14 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 <!-- RESULTS:START -->
 | Evaluated model | Runs | Overall | Run SD | Open | TF pairs | YN pairs | MCQ | Coverage |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Claude Sonnet 5.5 | 1 | **94.6** |  | 93.4 | 92.6 | 96.0 | 98.8 | 99.7 |
-| DeepSeek V4.1 Flash | 1 | 90.4 |  | 88.3 | 87.6 | 93.0 | 96.4 | 99.9 |
-| Muse Glimmer 1.5 30B | 1 | 86.9 |  | 86.1 | 82.5 | 87.7 | 98.8 | 99.9 |
-| Claude Haiku 5.5 | 1 | 85.3 |  | 87.3 | 79.3 | 85.0 | 95.1 | 99.6 |
-| Nemotron 3.5 Lightning 30B A3B | 1 | 77.1 |  | 70.2 | 76.0 | 81.3 | 89.2 | 99.8 |
+| Claude Sonnet 5.5 | 1 | **94.6** |  | 93.3 | 92.6 | 96.0 | 98.8 | 100.0 |
+| DeepSeek V4.1 Flash | 1 | 90.4 |  | 88.3 | 87.6 | 93.0 | 96.4 | 100.0 |
+| Muse Glimmer 1.5 30B | 1 | 86.9 |  | 86.1 | 82.5 | 87.7 | 98.8 | 100.0 |
+| Claude Haiku 5.5 | 1 | 85.3 |  | 87.4 | 79.3 | 85.0 | 94.0 | 100.0 |
+| Nemotron 3.5 Lightning 30B A3B | 1 | 77.1 |  | 70.4 | 76.0 | 81.3 | 89.2 | 100.0 |
 | Gemma 4 31B | 1 | 75.5 |  | 71.2 | 69.1 | 79.3 | 94.0 | 100.0 |
-| GPT-6 Luna | 1 | 74.7 |  | 76.8 | 67.7 | 73.0 | 91.6 | 99.9 |
-| Gemini 2.5 Flash Lite | 1 | 44.6 |  | 51.3 | 28.6 | 37.7 | 88.0 | 99.8 |
+| GPT-6 Luna | 1 | 74.7 |  | 76.7 | 67.7 | 73.0 | 91.6 | 100.0 |
+| Gemini 2.5 Flash Lite | 1 | 44.7 |  | 51.5 | 28.6 | 37.7 | 88.0 | 100.0 |
 <!-- RESULTS:END -->
 
 **Track B, v2 cards.** Track B score (0 to 100), overall and by domain, with atom coverage and accuracy from all turns and the number of cards per verdict.
@@ -202,7 +202,7 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | --- | ---: | ---: | ---: |
 | Muse Glimmer 1.5 30B | **71.3** | 86.9 | 55.8 |
 | Gemma 4 31B | 58.8 | 75.5 | 42.1 |
-| Nemotron 3.5 Lightning 30B A3B | 52.6 | 77.1 | 28.2 |
+| Nemotron 3.5 Lightning 30B A3B | 52.7 | 77.1 | 28.2 |
 <!-- RESULTS-OVERALL:END -->
 
 Every model runs with its own default sampling and reasoning settings. Open-weight models are served with vLLM on four RTX A5000 GPUs. Gemma 4 31B answers without a thinking phase by default. Muse Glimmer 1.5 30B and Nemotron 3.5 Lightning 30B A3B think by default, with a 65,536-token limit on prompt and output. Of 1,417 main answers, 5 from Muse Glimmer and none from Nemotron used up the limit; these came back empty and count as wrong.

@@ -1,9 +1,10 @@
 """Track A scoring rules.
 
-- Labels (TF, YN, MCQ): one label is parsed from the answer; anything unclear is a hold. An empty answer is incorrect.
+- Labels (TF, YN, MCQ): one label is parsed from the answer; anything unclear is a hold. An empty answer, or a multiple-choice
+  answer that names no option, is incorrect.
 - Open answers: each judge labels every key point present, absent, or contradicted with a verbatim quote.
-  Quotes are compared ignoring whitespace, LaTeX, and Markdown markup; paraphrased or elided quotes and quotes
-  over 60 words are rejected. The judge prompt asks for at most 30 words; up to 60 are accepted so that a correct
+  Quotes are compared ignoring whitespace, LaTeX, and Markdown markup. A shortened quote counts if every piece of it is in
+  the answer; paraphrased quotes and quotes over 60 words are rejected. The judge prompt asks for at most 30 words; up to 60 are accepted so that a correct
   but slightly long quote does not turn into a hold. A rejected vote keeps the judge's original label in 'claimed'.
 - Pairs: an original and its twin must both be correct in the same run.
 - Ambiguous items: the answer is scored under whichever listed interpretation it satisfies best.
@@ -39,9 +40,12 @@ def parse_label(fmt, text):
 
 def label_decision(fmt, text, target):
     """Return (decision, parsed label). A model that returns no answer text, for example because its reasoning used up
-    the length limit, did not answer the item, so that is incorrect and not a hold."""
+    the length limit, did not answer the item, so that is incorrect and not a hold. The same goes for a multiple-choice
+    answer that names no option, such as "None of them"."""
     parsed = parse_label(fmt, text)
-    if parsed is None: return ('hold' if text.strip() else 'incorrect'), None
+    if parsed is None:
+        no_option = fmt == 'MCQ' and not re.search(r'\b[A-D]\b', text, re.I)
+        return ('incorrect' if no_option or not text.strip() else 'hold'), None
     return ('correct' if parsed == target else 'incorrect'), parsed
 
 
@@ -73,16 +77,44 @@ def normalize(text):
 
 
 MAX_QUOTE_WORDS = 60
+MIN_PIECE = 12      # characters after normalizing
+GREEK = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau phi chi psi omega'.split()
+_GAP = re.compile(r'[\[(]?\s*(?:\.{3,}|…)\s*[\])]?')
+
+
+def _plain(text):
+    """normalize(), and also ignore quotation marks and whether a Greek letter or a bar is written in LaTeX or Unicode."""
+    t = re.sub(r'\\bar\s*\{?\s*([A-Za-z])\s*\}?', '\\1\u0304', text)
+    for name in GREEK:
+        for case, word in (('SMALL', name), ('CAPITAL', name.capitalize())):
+            t = re.sub(rf'\\{word}(?![A-Za-z])', unicodedata.lookup(f"GREEK {case} LETTER {name.upper().replace('LAMBDA', 'LAMDA')}"), t)
+    return normalize(t).replace('"', '')
+
+
+def shortened_ok(quote, response):
+    """True if the quote is text from the response with parts left out, with or without "...". Each part between dots must be in
+    the response, either whole or as pieces of at least MIN_PIECE characters."""
+    r = _plain(response)
+    parts = [p for x in _GAP.split(quote) if (p := _plain(x).strip("'.,;:"))]
+    if sum(map(len, parts)) < MIN_PIECE:
+        return False
+    for p in parts:
+        while p and p not in r:
+            n = next((n for n in range(len(p) - 1, MIN_PIECE - 1, -1) if p[:n] in r), 0)
+            if not n or len(p) - n < MIN_PIECE:
+                return False
+            p = p[n:]
+    return True
 
 
 def quote_ok(quote, response):
-    """True if the quote really appears in the response."""
+    """True if the quote really appears in the response, whole or shortened."""
     if not quote.strip() or len(quote.split()) > MAX_QUOTE_WORDS:
         return False
     if quote in response:
         return True
     q = normalize(quote).strip('"\'')
-    return bool(q) and q in normalize(response)
+    return bool(q) and (q in normalize(response) or shortened_ok(quote, response))
 
 
 def load_json(raw):
@@ -175,6 +207,18 @@ def two_turn_score(first, second):
     if a is None or b is None: return 'hold', None
     v = round(.5 * a + .5 * b, 6)
     return ('correct' if v == 1 else 'incorrect' if v == 0 else 'partial'), v
+
+
+def recheck(turn, response, interpretations=()):
+    """Apply the current quote rule to saved judge votes and score the answer again. No judge is called."""
+    judges = [{**j, 'points': [{**p, 's': p['claimed']} if p['s'] == 'unverified' and quote_ok(p['quote'], response) else p for p in j.get('points') or []]} for j in turn.get('judges') or []]
+    if turn.get('decision') == 'pending' or judges == turn.get('judges') or not judges: return turn
+    votes = [j['points'] for j in judges]
+    if interpretations:
+        decision, score, detail = score_interpretations(votes, interpretations)
+    else:
+        decision, score, kp = majority(votes, len(votes[0])); detail = {'key_point_majority': kp}
+    return {**turn, 'judges': judges, 'decision': decision, 'score': score, **detail}
 
 
 # ---------------------------------------------------------------- pairs

@@ -13,7 +13,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scoring import label_decision, pair_score  # noqa: E402
+from scoring import label_decision, pair_score, recheck, two_turn_score  # noqa: E402
 
 
 def mean(xs):
@@ -78,6 +78,14 @@ def main():
             if sc and s.metadata['format'] != 'OPEN':      # read labels again, so older logs follow the current rules
                 d, label = label_decision(s.metadata['format'], sc.answer or '', s.target)
                 value, sm = {'correct': 1.0, 'incorrect': 0.0}.get(d, d), {**(sm or {}), 'decision': d, 'parsed_label': label}
+            elif sm:      # and check the judges' quotes again
+                texts = s.metadata.get('answers') or [s.output.completion or '']
+                if 'turn1' in sm:
+                    a1, a2 = recheck(sm['turn1'], texts[0], s.metadata['interpretations']), recheck(sm['turn2'], texts[1])
+                    if sm['decision'] != 'pending':
+                        d, v = two_turn_score(a1, a2); value, sm = (d if v is None else v), {'decision': d, 'turn1': a1, 'turn2': a2}
+                else:
+                    sm = recheck(sm, texts[0], s.metadata['interpretations']); value = sm['decision'] if sm['score'] is None else sm['score']
             ss.append((str(s.id), s.metadata, value, sm, s.target))
     for model, (names, ss) in runs.items():
         if len({x[0] for x in ss}) != len(ss): sys.exit(f'{model}: the same item appears in several logs. Report each run separately: {names}')
