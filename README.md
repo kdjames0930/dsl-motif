@@ -179,6 +179,7 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | DeepSeek V4.1 Flash | 90.4 | 88.3 | 87.6 | 93.0 | 96.4 |
 | Muse Glimmer 1.5 30B | 86.9 | 86.1 | 82.5 | 87.7 | 98.8 |
 | Claude Haiku 5.5 | 85.3 | 87.4 | 79.3 | 85.0 | 94.0 |
+| Qwen4 35B A3B (FP8) | 83.2 | 80.3 | 78.3 | 86.0 | 97.4 |
 | Nemotron 3.5 Lightning 30B A3B | 77.1 | 70.4 | 76.0 | 81.3 | 89.2 |
 | Gemma 4 31B | 75.5 | 71.2 | 69.1 | 79.3 | 94.0 |
 | GPT-6 Luna | 74.7 | 76.7 | 67.7 | 73.0 | 91.6 |
@@ -205,7 +206,7 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | Nemotron 3.5 Lightning 30B A3B | 52.7 | 77.1 | 28.2 |
 <!-- RESULTS-OVERALL:END -->
 
-Every model runs with its own default sampling and reasoning settings. Open-weight models are served with vLLM on four RTX A5000 GPUs. Gemma 4 31B answers without a thinking phase by default. Muse Glimmer 1.5 30B and Nemotron 3.5 Lightning 30B A3B think by default, with a 65,536-token limit on prompt and output. Of 1,417 main answers, 5 from Muse Glimmer and none from Nemotron used up the limit; these came back empty and count as wrong.
+Every model runs with its own default sampling and reasoning settings. Open-weight models are served with vLLM on four RTX A5000 GPUs. Gemma 4 31B answers without a thinking phase by default. Muse Glimmer 1.5 30B, Nemotron 3.5 Lightning 30B A3B, and Qwen4 35B A3B (FP8) think by default, with a 65,536-token limit on prompt and output. Of 1,417 main answers, 28 from Qwen4, 5 from Muse Glimmer, and none from Nemotron used up the limit; these came back empty and count as wrong. Six multiple-choice answers from Qwen4 could not be read automatically and are left out of its score.
 
 ## Quickstart
 
