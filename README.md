@@ -192,6 +192,7 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | Evaluated model | Overall | Coverage | Depth | Breadth | Accuracy | know / partial / unknown |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Muse Glimmer 1.5 30B | **55.8** | 41.3 | 44.2 | 82.3 | 94.5 | 17 / 95 / 38 |
+| Claude Haiku 5.5 | 55.6 | 42.8 | 45.3 | 73.5 | 94.2 | 16 / 102 / 32 |
 | GPT-6 Luna | 50.1 | 35.2 | 35.6 | 73.7 | 96.1 | 8 / 94 / 48 |
 | Gemma 4 31B | 42.1 | 30.5 | 28.9 | 62.3 | 81.8 | 8 / 84 / 58 |
 | Nemotron 3.5 Lightning 30B A3B | 28.2 | 23.2 | 18.4 | 41.2 | 46.9 | 4 / 61 / 85 |
@@ -203,6 +204,7 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | Evaluated model | Overall | Track A | Track B |
 | --- | ---: | ---: | ---: |
 | Muse Glimmer 1.5 30B | **71.3** | 86.9 | 55.8 |
+| Claude Haiku 5.5 | 70.4 | 85.3 | 55.6 |
 | GPT-6 Luna | 62.4 | 74.7 | 50.1 |
 | Gemma 4 31B | 58.8 | 75.5 | 42.1 |
 | Nemotron 3.5 Lightning 30B A3B | 52.7 | 77.1 | 28.2 |
