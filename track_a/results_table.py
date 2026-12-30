@@ -3,15 +3,14 @@
   python track_a/results_table.py REPORT.json [REPORT.json ...] [--readme README.md] [--names names.json]
 
 Each REPORT.json is what `track_a/report.py LOGS --json REPORT.json` writes: one entry per run (the main log and the
-two-turn log of that run counted together). Runs of the same evaluated model are averaged; the run SD is shown
-when a model has two or more runs. Rows are sorted by overall score.
+two-turn log of that run counted together). Runs of the same evaluated model are averaged. Rows are sorted by overall
+score. Items on hold are left out of the scores; the script names every model that has some.
 
 --readme   replace the table between <!-- RESULTS:START --> and <!-- RESULTS:END --> in that file
 --names    JSON object mapping Inspect model IDs to display names, e.g. {"openai/gpt-x": "GPT-X"}
 """
 import argparse
 import json
-import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -38,16 +37,16 @@ def table(reports, names=None):
     rows = []
     for model, rs in runs.items():
         overall = [r['groups']['overall']['score'] for r in rs]
-        cover = [r['groups']['overall']['n_scored'] / r['groups']['overall']['n'] for r in rs if r['groups']['overall']['n']]
+        held = sum(r['groups']['overall']['n'] - r['groups']['overall']['n_scored'] for r in rs)
+        if held: print(f'[warning] {names.get(model, model)}: {held} items on hold are not in the score', file=sys.stderr)
         cells = [mean(r['groups'].get(key, {}).get('score') for r in rs) for _, key in COLUMNS]
-        sd = statistics.stdev([x for x in overall if x is not None]) if sum(x is not None for x in overall) > 1 else None
-        rows.append((mean(overall), names.get(model, model), len(rs), sd, cells, mean(cover)))
+        rows.append((mean(overall), names.get(model, model), cells))
     rows.sort(key=lambda r: -1 if r[0] is None else r[0], reverse=True)
-    head = ['Evaluated model', 'Runs', 'Overall', 'Run SD'] + [c for c, _ in COLUMNS] + ['Coverage']
+    head = ['Evaluated model', 'Overall'] + [c for c, _ in COLUMNS]
     out = ['| ' + ' | '.join(head) + ' |', '| --- |' + ' ---: |' * (len(head) - 1)]
-    for i, (overall, name, n, sd, cells, cover) in enumerate(rows):
+    for i, (overall, name, cells) in enumerate(rows):
         top = f'**{pct(overall)}**' if i == 0 and overall is not None else pct(overall)
-        out.append('| ' + ' | '.join([name, str(n), top, pct(sd)] + [pct(c) for c in cells] + [pct(cover)]) + ' |')
+        out.append('| ' + ' | '.join([name, top] + [pct(c) for c in cells]) + ' |')
     return '\n'.join(out)
 
 

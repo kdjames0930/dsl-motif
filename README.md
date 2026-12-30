@@ -173,16 +173,16 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 **Track A, v2 set.** Mean score over graded items. True/False and Yes/No columns are pair scores, and open answers include the two-turn replacement.
 
 <!-- RESULTS:START -->
-| Evaluated model | Runs | Overall | Run SD | Open | TF pairs | YN pairs | MCQ | Coverage |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Claude Sonnet 5.5 | 1 | **94.6** |  | 93.3 | 92.6 | 96.0 | 98.8 | 100.0 |
-| DeepSeek V4.1 Flash | 1 | 90.4 |  | 88.3 | 87.6 | 93.0 | 96.4 | 100.0 |
-| Muse Glimmer 1.5 30B | 1 | 86.9 |  | 86.1 | 82.5 | 87.7 | 98.8 | 100.0 |
-| Claude Haiku 5.5 | 1 | 85.3 |  | 87.4 | 79.3 | 85.0 | 94.0 | 100.0 |
-| Nemotron 3.5 Lightning 30B A3B | 1 | 77.1 |  | 70.4 | 76.0 | 81.3 | 89.2 | 100.0 |
-| Gemma 4 31B | 1 | 75.5 |  | 71.2 | 69.1 | 79.3 | 94.0 | 100.0 |
-| GPT-6 Luna | 1 | 74.7 |  | 76.7 | 67.7 | 73.0 | 91.6 | 100.0 |
-| Gemini 2.5 Flash Lite | 1 | 44.7 |  | 51.5 | 28.6 | 37.7 | 88.0 | 100.0 |
+| Evaluated model | Overall | Open | TF pairs | YN pairs | MCQ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Claude Sonnet 5.5 | **94.6** | 93.3 | 92.6 | 96.0 | 98.8 |
+| DeepSeek V4.1 Flash | 90.4 | 88.3 | 87.6 | 93.0 | 96.4 |
+| Muse Glimmer 1.5 30B | 86.9 | 86.1 | 82.5 | 87.7 | 98.8 |
+| Claude Haiku 5.5 | 85.3 | 87.4 | 79.3 | 85.0 | 94.0 |
+| Nemotron 3.5 Lightning 30B A3B | 77.1 | 70.4 | 76.0 | 81.3 | 89.2 |
+| Gemma 4 31B | 75.5 | 71.2 | 69.1 | 79.3 | 94.0 |
+| GPT-6 Luna | 74.7 | 76.7 | 67.7 | 73.0 | 91.6 |
+| Gemini 2.5 Flash Lite | 44.7 | 51.5 | 28.6 | 37.7 | 88.0 |
 <!-- RESULTS:END -->
 
 **Track B, v2 cards.** Track B score (0 to 100), overall and by domain, with atom coverage and accuracy from all turns and the number of cards per verdict.
@@ -275,7 +275,7 @@ Pass the main log and the two-turn log of the same run together, so the two-turn
 
 ### Reporting results
 
-Write one `track_a/report.py` JSON per run, then build the results table. Runs of the same model are averaged, and the run-to-run SD is shown when there are two or more.
+Write one `track_a/report.py` JSON per run, then build the results table. Runs of the same model are averaged.
 
 ```bash
 python track_a/results_table.py reports/*.json                    # print the Markdown table
@@ -284,7 +284,7 @@ python track_a/results_table.py reports/*.json --readme README.md  # replace the
 
 `track_b/results_table.py TRACK_B.json --track-a TRACK_A.json` builds the Track B and Overall tables in the same way.
 
-When you report results, include the evaluated model ID, the three judge IDs, the dataset revision, and the coverage column.
+When you report results, include the evaluated model ID, the three judge IDs, the dataset revision, and the number of items on hold, if any.
 
 ### 5. Run Track B
 
