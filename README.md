@@ -197,6 +197,7 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | Claude Haiku 5.5 | 55.6 | 42.8 | 45.3 | 73.5 | 94.2 | 16 / 102 / 32 |
 | GPT-6 Luna | 50.1 | 35.2 | 35.6 | 73.7 | 96.1 | 8 / 94 / 48 |
 | Gemma 4 31B | 42.1 | 30.5 | 28.9 | 62.3 | 81.8 | 8 / 84 / 58 |
+| Gemini 2.5 Flash Lite | 32.7 | 18.7 | 16.7 | 63.5 | 75.9 | 2 / 58 / 90 |
 | Nemotron 3.5 Lightning 30B A3B | 28.2 | 23.2 | 18.4 | 41.2 | 46.9 | 4 / 61 / 85 |
 <!-- RESULTS-B:END -->
 
@@ -211,6 +212,7 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | GPT-6 Luna | 62.4 | 74.7 | 50.1 |
 | Gemma 4 31B | 58.8 | 75.5 | 42.1 |
 | Nemotron 3.5 Lightning 30B A3B | 52.7 | 77.1 | 28.2 |
+| Gemini 2.5 Flash Lite | 38.7 | 44.7 | 32.7 |
 <!-- RESULTS-OVERALL:END -->
 
 Every model runs with its own default sampling and reasoning settings. Open-weight models are served with vLLM on four RTX A5000 GPUs (two for Gemma 4 E4B). Gemma 4 31B and Gemma 4 E4B answer without a thinking phase by default. Muse Glimmer 1.5 30B, Nemotron 3.5 Lightning 30B A3B, and Qwen4 35B A3B (FP8) think by default, with a 65,536-token limit on prompt and output. Of 1,417 main answers, 28 from Qwen4, 5 from Muse Glimmer, and none from Nemotron used up the limit; these came back empty and count as wrong. Six multiple-choice answers from Qwen4 could not be read automatically and are left out of its Track A score. In Track B, 20 of Qwen4's 750 answers and 2 of Nemotron's were empty and add nothing to the card's score.
