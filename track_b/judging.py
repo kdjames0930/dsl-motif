@@ -16,10 +16,10 @@ THRESHOLDS = {'know_coverage': 0.7, 'know_depth': 2, 'unknown_coverage': 0.3, 'm
               'version': 'provisional-v1'}  # to be calibrated against Track A
 HOLD = 'hold'
 # Track B score (0 to 100): weighted mean of four parts, each on a 0 to 1 scale. Coverage carries the most weight because
-# it is the atom-level measure that matches Track A. Depth is mostly implied by coverage (card-level r = 0.84 in our
-# runs), so it adds a moderate bonus for reaching S2 and S3. Accuracy is near its ceiling for most models, so it mainly
-# works as a penalty for wrong claims.
-SCORE_WEIGHTS = {'coverage': 0.50, 'depth': 0.20, 'breadth': 0.15, 'accuracy': 0.15}
+# it is the atom-level measure that matches Track A. Accuracy comes second, so that wrong claims cost a model clearly.
+# Depth is mostly implied by coverage (card-level r = 0.84 in our runs) and breadth looks at the first answer only, so
+# both add a small bonus. Changed on 2026-12-31 from 0.50, 0.20, 0.15, 0.15.
+SCORE_WEIGHTS = {'coverage': 0.50, 'depth': 0.10, 'breadth': 0.10, 'accuracy': 0.30}
 
 BULLET = re.compile(r'^\s*(?:[-*•‣▪◦–]|\d{1,3}[.)])\s+(.*\S)\s*$')
 

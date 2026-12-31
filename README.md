@@ -156,10 +156,10 @@ A contradicted atom blocks the *know* verdict until it is reviewed.
 **Track B score (0 to 100).** Each card gets
 
 ```
-score = 100 × (0.50 × coverage + 0.20 × depth / 3 + 0.15 × breadth / 4 + 0.15 × accuracy)
+score = 100 × (0.50 × coverage + 0.10 × depth / 3 + 0.10 × breadth / 4 + 0.30 × accuracy)
 ```
 
-with coverage, depth, and accuracy from all turns and breadth from the Q0 answer. Coverage gets the largest weight because it is the atom-level measure that matches Track A. Depth is largely implied by coverage (card-level r = 0.84 in our runs), so it adds a smaller bonus for reaching S2 and S3. Accuracy is near its ceiling for most models, so it mainly penalizes wrong claims. When a card has too few facts for accuracy, the other three weights are rescaled to sum to 1. The model score is the mean over cards, and a card with undecided coverage is a hold.
+with coverage, depth, and accuracy from all turns and breadth from the Q0 answer. Coverage gets the largest weight because it is the atom-level measure that matches Track A. Accuracy comes second, so that wrong claims cost a model clearly. Depth is largely implied by coverage (card-level r = 0.84 in our runs) and breadth looks at the first answer only, so each adds a small bonus. When a card has too few facts for accuracy, the other three weights are rescaled to sum to 1. The model score is the mean over cards, and a card with undecided coverage is a hold. These weights were set on 2026-12-31, after the first nine models had been scored; scores published before that used 0.50, 0.20, 0.15, and 0.15 for coverage, depth, breadth, and accuracy.
 
 ### Overall
 
@@ -193,15 +193,15 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 <!-- RESULTS-B:START -->
 | Evaluated model | Overall | Coverage | Depth | Breadth | Accuracy | know / partial / unknown |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Qwen4 35B A3B (FP8) | **56.3** | 43.8 | 44.0 | 83.7 | 88.0 | 21 / 88 / 41 |
-| Muse Glimmer 1.5 30B | 55.8 | 41.3 | 44.2 | 82.3 | 94.5 | 17 / 95 / 38 |
-| Claude Haiku 5.5 | 55.6 | 42.8 | 45.3 | 73.5 | 94.2 | 16 / 102 / 32 |
-| GPT-6 Luna | 50.1 | 35.2 | 35.6 | 73.7 | 96.1 | 8 / 94 / 48 |
-| Gemma 4 31B | 42.1 | 30.5 | 28.9 | 62.3 | 81.8 | 8 / 84 / 58 |
-| Gemini 2.5 Flash Lite | 32.7 | 18.7 | 16.7 | 63.5 | 75.9 | 2 / 58 / 90 |
-| Nemotron 3.5 Lightning 30B A3B | 28.2 | 23.2 | 18.4 | 41.2 | 46.9 | 4 / 61 / 85 |
-| Gemma 4 E4B | 24.3 | 12.5 | 8.4 | 45.8 | 68.6 | 1 / 34 / 115 |
-| Llama 3.1 8B Instruct | 19.4 | 9.2 | 5.3 | 38.0 | 54.8 | 0 / 23 / 127 |
+| Claude Haiku 5.5 | **61.4** | 42.8 | 45.3 | 73.5 | 94.2 | 16 / 102 / 32 |
+| Muse Glimmer 1.5 30B | 61.1 | 41.3 | 44.2 | 82.3 | 94.5 | 17 / 95 / 38 |
+| Qwen4 35B A3B (FP8) | 60.9 | 43.8 | 44.0 | 83.7 | 88.0 | 21 / 88 / 41 |
+| GPT-6 Luna | 57.2 | 35.2 | 35.6 | 73.7 | 96.1 | 8 / 94 / 48 |
+| Gemma 4 31B | 47.8 | 30.5 | 28.9 | 62.3 | 81.8 | 8 / 84 / 58 |
+| Gemini 2.5 Flash Lite | 38.3 | 18.7 | 16.7 | 63.5 | 75.9 | 2 / 58 / 90 |
+| Nemotron 3.5 Lightning 30B A3B | 31.1 | 23.2 | 18.4 | 41.2 | 46.9 | 4 / 61 / 85 |
+| Gemma 4 E4B | 30.6 | 12.5 | 8.4 | 45.8 | 68.6 | 1 / 34 / 115 |
+| Llama 3.1 8B Instruct | 24.9 | 9.2 | 5.3 | 38.0 | 54.8 | 0 / 23 / 127 |
 <!-- RESULTS-B:END -->
 
 **Overall.** Mean of the Track A and Track B scores, for models run on both tracks.
@@ -209,15 +209,15 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 <!-- RESULTS-OVERALL:START -->
 | Evaluated model | Overall | Track A | Track B |
 | --- | ---: | ---: | ---: |
-| Muse Glimmer 1.5 30B | **71.3** | 86.9 | 55.8 |
-| Claude Haiku 5.5 | 70.4 | 85.3 | 55.6 |
-| Qwen4 35B A3B (FP8) | 69.8 | 83.2 | 56.3 |
-| GPT-6 Luna | 62.4 | 74.7 | 50.1 |
-| Gemma 4 31B | 58.8 | 75.5 | 42.1 |
-| Nemotron 3.5 Lightning 30B A3B | 52.7 | 77.1 | 28.2 |
-| Gemini 2.5 Flash Lite | 38.7 | 44.7 | 32.7 |
-| Gemma 4 E4B | 36.6 | 48.8 | 24.3 |
-| Llama 3.1 8B Instruct | 29.2 | 39.0 | 19.4 |
+| Muse Glimmer 1.5 30B | **74.0** | 86.9 | 61.1 |
+| Claude Haiku 5.5 | 73.3 | 85.3 | 61.4 |
+| Qwen4 35B A3B (FP8) | 72.0 | 83.2 | 60.9 |
+| GPT-6 Luna | 65.9 | 74.7 | 57.2 |
+| Gemma 4 31B | 61.6 | 75.5 | 47.8 |
+| Nemotron 3.5 Lightning 30B A3B | 54.1 | 77.1 | 31.1 |
+| Gemini 2.5 Flash Lite | 41.5 | 44.7 | 38.3 |
+| Gemma 4 E4B | 39.7 | 48.8 | 30.6 |
+| Llama 3.1 8B Instruct | 32.0 | 39.0 | 24.9 |
 <!-- RESULTS-OVERALL:END -->
 
 Every model runs with its own default sampling and reasoning settings. Open-weight models are served with vLLM on four RTX A5000 GPUs (two for Gemma 4 E4B and Llama 3.1 8B). Gemma 4 31B, Gemma 4 E4B, and Llama 3.1 8B answer without a thinking phase by default. Muse Glimmer 1.5 30B, Nemotron 3.5 Lightning 30B A3B, and Qwen4 35B A3B (FP8) think by default, with a 65,536-token limit on prompt and output. Of 1,417 main answers, 28 from Qwen4, 5 from Muse Glimmer, and none from Nemotron used up the limit; these came back empty and count as wrong. Six multiple-choice answers from Qwen4 could not be read automatically and are left out of its Track A score. In Track B, 20 of Qwen4's 750 answers and 2 of Nemotron's were empty and add nothing to the card's score.
