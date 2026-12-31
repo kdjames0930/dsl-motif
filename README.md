@@ -185,6 +185,7 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | GPT-6 Luna | 74.7 | 76.7 | 67.7 | 73.0 | 91.6 |
 | Gemma 4 E4B | 48.8 | 42.8 | 37.3 | 51.3 | 91.6 |
 | Gemini 2.5 Flash Lite | 44.7 | 51.5 | 28.6 | 37.7 | 88.0 |
+| Llama 3.1 8B Instruct | 39.0 | 36.6 | 33.6 | 35.3 | 74.7 |
 <!-- RESULTS:END -->
 
 **Track B, v2 cards.** Overall is the [Track B score](#track-b). The four metrics behind it are also shown from 0 to 100: depth as a share of D3, breadth as a share of the four subareas. The last column counts cards per verdict.
@@ -217,7 +218,7 @@ with coverage, depth, and accuracy from all turns and breadth from the Q0 answer
 | Gemma 4 E4B | 36.6 | 48.8 | 24.3 |
 <!-- RESULTS-OVERALL:END -->
 
-Every model runs with its own default sampling and reasoning settings. Open-weight models are served with vLLM on four RTX A5000 GPUs (two for Gemma 4 E4B). Gemma 4 31B and Gemma 4 E4B answer without a thinking phase by default. Muse Glimmer 1.5 30B, Nemotron 3.5 Lightning 30B A3B, and Qwen4 35B A3B (FP8) think by default, with a 65,536-token limit on prompt and output. Of 1,417 main answers, 28 from Qwen4, 5 from Muse Glimmer, and none from Nemotron used up the limit; these came back empty and count as wrong. Six multiple-choice answers from Qwen4 could not be read automatically and are left out of its Track A score. In Track B, 20 of Qwen4's 750 answers and 2 of Nemotron's were empty and add nothing to the card's score.
+Every model runs with its own default sampling and reasoning settings. Open-weight models are served with vLLM on four RTX A5000 GPUs (two for Gemma 4 E4B and Llama 3.1 8B). Gemma 4 31B, Gemma 4 E4B, and Llama 3.1 8B answer without a thinking phase by default. Muse Glimmer 1.5 30B, Nemotron 3.5 Lightning 30B A3B, and Qwen4 35B A3B (FP8) think by default, with a 65,536-token limit on prompt and output. Of 1,417 main answers, 28 from Qwen4, 5 from Muse Glimmer, and none from Nemotron used up the limit; these came back empty and count as wrong. Six multiple-choice answers from Qwen4 could not be read automatically and are left out of its Track A score. In Track B, 20 of Qwen4's 750 answers and 2 of Nemotron's were empty and add nothing to the card's score.
 
 ## Quickstart
 
